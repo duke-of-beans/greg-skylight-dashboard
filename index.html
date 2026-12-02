@@ -322,6 +322,8 @@ body.card-open .persistent-overlay,body.card-open .nav-bar,body.card-open .glanc
 <body>
 
 <!-- ═══ CONFIG ═══ -->
+<!-- greg-device.js lives only on the device (set at pairing), never in git: window.GREG_DEVICE = '<token>' -->
+<script src="greg-device.js"></script>
 <script>
 var CFG = {
   // Supabase (grocery lists) — LIVE
@@ -1588,6 +1590,12 @@ function lillyShowStickers(){
 // ═══════════════════════════════════════════
 var kidChatHistory = [];
 var KID_CHAT_URL = CFG.SUPABASE_URL + '/functions/v1/greg-kid-chat';
+// The wall is a paired family device: greg-device.js (on /sdcard only, never in git) sets window.GREG_DEVICE.
+function kidChatPost(payload){
+  var h = {'Content-Type':'application/json'};
+  if(typeof window.GREG_DEVICE === 'string' && window.GREG_DEVICE) h['x-kid-device'] = window.GREG_DEVICE;
+  return fetch(KID_CHAT_URL, {method:'POST', headers:h, body:JSON.stringify(payload)}).then(function(r){return r.json()});
+}
 
 function sendKidChat(){
   var input = document.getElementById('kidChatInput');
@@ -1601,12 +1609,7 @@ function sendKidChat(){
   renderKidChat();
   
   // Call the edge function
-  fetch(KID_CHAT_URL, {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({question:q, person:activeKid})
-  })
-  .then(function(r){return r.json()})
+  kidChatPost({question:q, person:activeKid, surface:'skylight'})
   .then(function(data){
     // Replace "Thinking..." with actual response
     kidChatHistory[kidChatHistory.length-1] = {role:'greg', text:data.response || 'Hmm, ask me again?'};
@@ -1637,8 +1640,8 @@ function renderKidChat(){
 
 // Load recent chat history on init
 function loadKidChatHistory(){
-  sbGet('greg_kid_chats?person=eq.'+activeKid+'&order=created_at.desc&limit=6').then(function(chats){
-    chats = (chats||[]).reverse();
+  kidChatPost({action:'history', person:activeKid}).then(function(data){
+    var chats = (data && data.rows) || [];
     kidChatHistory = [];
     chats.forEach(function(c){
       kidChatHistory.push({role:'kid', text:c.question});

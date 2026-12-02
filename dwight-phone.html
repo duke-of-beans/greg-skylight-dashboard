@@ -95,8 +95,12 @@ body{font-family:'Inter',system-ui,sans-serif;color:var(--tx);overflow-x:hidden;
 </div>
 <div id="app"></div>
 <div id="status"></div>
+<!-- greg-device.js lives only on the device (set at pairing), never in git: window.GREG_DEVICE = '<token>' -->
+<script src="greg-device.js"></script>
 <script>
-var CFG={SUPABASE_URL:'https://zdmxqzkqutizehynqojk.supabase.co',SUPABASE_ANON:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpkbXhxemtxdXRpemVoeW5xb2prIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE0OTY4NjYsImV4cCI6MjA5NzA3Mjg2Nn0.Wmaowo-PiEv8CvvVYs-UAWmvIb_2m5WyUmB0aQdwbsA',PERSON:'dwight'};
+var CFG={SUPABASE_URL:'https://zdmxqzkqutizehynqojk.supabase.co',SUPABASE_ANON:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpkbXhxemtxdXRpemVoeW5xb2prIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE0OTY4NjYsImV4cCI6MjA5NzA3Mjg2Nn0.Wmaowo-PiEv8CvvVYs-UAWmvIb_2m5WyUmB0aQdwbsA',PERSON:'dwight',DEVICE:(typeof window.GREG_DEVICE==='string'?window.GREG_DEVICE:'')};
+// Ask Greg goes through greg-kid-chat only; the paired-device token rides on every call.
+function kidChat(payload){var h={'Content-Type':'application/json'};if(CFG.DEVICE)h['x-kid-device']=CFG.DEVICE;return fetch(CFG.SUPABASE_URL+'/functions/v1/greg-kid-chat',{method:'POST',headers:h,body:JSON.stringify(payload)}).then(function(r){return r.json();});}
 function sbGet(p){return fetch(CFG.SUPABASE_URL+'/rest/v1/'+p,{headers:{'apikey':CFG.SUPABASE_ANON,'Authorization':'Bearer '+CFG.SUPABASE_ANON,'Accept':'application/json'}}).then(function(r){return r.json()});}
 function sbFetch(p,o){o=o||{};var h={'apikey':CFG.SUPABASE_ANON,'Authorization':'Bearer '+CFG.SUPABASE_ANON,'Content-Type':'application/json'};if(o.headers)for(var k in o.headers)h[k]=o.headers[k];return fetch(CFG.SUPABASE_URL+'/rest/v1/'+p,Object.assign({},o,{headers:h}));}
 function launch(pkg){if(typeof Greg!=='undefined'&&Greg.launchApp)Greg.launchApp(pkg);}
@@ -362,9 +366,10 @@ function toggleExtra(id,claimed){
 
 // ═══ Boot ═══
 function loadChatHistory(){
-  sbGet('greg_kid_chats?person=eq.'+CFG.PERSON+'&order=created_at.desc&limit=6').then(function(rows){
+  kidChat({action:'history',person:CFG.PERSON}).then(function(data){
+    var rows=data&&data.rows;
     if(!Array.isArray(rows))return;
-    _chatHistory=rows.reverse().reduce(function(acc,r){acc.push({role:'me',text:r.question});acc.push({role:'greg',text:r.response});return acc;},[]);
+    _chatHistory=rows.reduce(function(acc,r){acc.push({role:'me',text:r.question});acc.push({role:'greg',text:r.response});return acc;},[]);
     renderChat();
   }).catch(function(){});
 }
@@ -393,8 +398,7 @@ function sendChatMsg(viaVoice){
   _chatHistory.push({role:'me',text:q});
   _chatHistory.push({role:'thinking',text:'...'});
   renderChat();
-  fetch(CFG.SUPABASE_URL+'/functions/v1/greg-kid-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,person:CFG.PERSON,surface:'oneplus6t'})})
-    .then(function(r){return r.json();})
+  kidChat({question:q,person:CFG.PERSON,surface:'oneplus6t'})
     .then(function(data){
       _chatHistory.pop();
       var reply=data.response||'Hmm, ask me again?';
