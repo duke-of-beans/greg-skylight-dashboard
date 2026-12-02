@@ -325,6 +325,32 @@ function showLock(rt){
 }
 function showOffline(err){document.getElementById('app').innerHTML='<div class="lock"><div class="lock-title">Debug</div><div class="lock-sub" style="word-break:break-all;max-width:300px">'+(err?err.toString()+' | '+(err.message||''):'no error obj')+'</div><div class="lock-sub" style="margin-top:12px">Supabase URL: '+CFG.SUPABASE_URL+'</div></div>';}
 
+// ═══ Apps David approved in GregLite get a tile on their own ═══
+// David: "make it so apps i approve through greglite automatically go to his homescreen adding a tile".
+// The list comes from the install gate (rpc greg_install_approved). A tile shows only once the app is on the phone
+// (getAppLabel returns the package name for anything not installed) and never twice.
+var _approvedApps=[],_approvedKey='';
+function loadApproved(){
+  sbFetch('rpc/greg_install_approved',{method:'POST',body:JSON.stringify({p_person:CFG.PERSON})})
+    .then(function(r){return r.json();})
+    .then(function(list){
+      if(!Array.isArray(list))return;
+      var have={};['games','watch','more'].forEach(function(k){APPS[k].forEach(function(a){if(a.pkg)have[a.pkg]=1;});});
+      var out=[];
+      list.forEach(function(x){
+        if(!x||!x.package||have[x.package])return;
+        var label=null;
+        try{if(typeof Greg!=='undefined'&&Greg.getAppLabel)label=Greg.getAppLabel(x.package);}catch(e){}
+        if(!label||label===x.package)return; // not installed on this phone (yet)
+        have[x.package]=1;out.push({pkg:x.package,name:label});
+      });
+      var key=out.map(function(a){return a.pkg;}).join(',');
+      if(key===_approvedKey)return;
+      _approvedApps=out;_approvedKey=key;
+      if(_currentView==='home')showHome();
+    }).catch(function(){});
+}
+
 function showHome(){
   // Chores and points are off his home screen (David 2026-12-01). The chores screen code stays, unreached.
   var h='<div class="home"><div class="hero"><div class="hero-name">DWIGHT</div></div>';
@@ -335,7 +361,7 @@ function showHome(){
     +'<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--son)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg></div></div>';
   // App sections
   h+='<div class="sec">Games</div><div class="grid">';
-  APPS.games.forEach(function(a,i){h+=appTile(a,i);});
+  APPS.games.concat(_approvedApps).forEach(function(a,i){h+=appTile(a,i);});
   h+='</div><div class="sec">Watch</div><div class="grid">';
   APPS.watch.forEach(function(a,i){h+=appTile(a,i);});
   h+='</div><div class="sec">More</div><div class="grid">';
@@ -510,6 +536,7 @@ window.gregBack=function(){
 };
 window.gregHome=function(){if(_currentView!=='home'&&_currentView!=='lock')showHome();return true;};
 checkRoutines();setInterval(checkRoutines,30000);
+loadApproved();setInterval(loadApproved,60000);
 setTimeout(function(){var s=document.getElementById('splash');if(s){s.classList.add('out');setTimeout(function(){s.remove();},600);}},1800);
 var gone=false;document.addEventListener('touchstart',function(){if(!gone){gone=true;var d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen).call(d);}},{once:true,passive:true});
 </script>
