@@ -173,6 +173,7 @@ var APPS={
   ],
   more:[
     {pkg:'com.google.android.gm',name:'Gmail'},
+    {action:'reload',name:'Reload'},
     {pkg:'com.android.vending',name:'Play Store'},
     {pkg:'net.oneplus.weather',name:'Weather'},
     {pkg:'com.oneplus.note',name:'Notes'},
@@ -180,7 +181,10 @@ var APPS={
   ]
 };
 
-function appTile(a,i){return '<div class="app" style="animation-delay:'+(i*0.03)+'s" onclick="launch(\''+a.pkg+'\')"><div class="app-icon" data-pkg="'+a.pkg+'"></div><div class="app-name">'+a.name+'</div></div>';}
+// Reload tile: redraws his home screen and fetches the app pictures again (David 2026-12-01: "ill tell him to push it if it looks weird or cant see the apps").
+function reloadHome(){_iconCache={};showHome();checkRoutines(true);}
+var RELOAD_SVG='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="var(--son)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
+function appTile(a,i){if(a.action==='reload')return '<div class="app" style="animation-delay:'+(i*0.03)+'s" onclick="reloadHome()"><div class="app-icon" style="display:flex;align-items:center;justify-content:center">'+RELOAD_SVG+'</div><div class="app-name">'+a.name+'</div></div>';return '<div class="app" style="animation-delay:'+(i*0.03)+'s" onclick="launch(\''+a.pkg+'\')"><div class="app-icon" data-pkg="'+a.pkg+'"></div><div class="app-name">'+a.name+'</div></div>';}
 
 // ═══ State ═══
 var _unlocked=false,_pts=0,_routines=[],_cids=[],_extras=[],_choreComps=[];
@@ -338,7 +342,9 @@ function showHome(){
   h+='</div></div>';
   document.getElementById('app').innerHTML=h;
   _currentView='home';
-  if(!_iconsLoaded){setTimeout(loadIcons,50);_iconsLoaded=true;}
+  // Every redraw makes new tiles, so the pictures go back on each time (from the cache, so it's cheap).
+  // Loading them only on the first draw left grey squares after any later redraw.
+  setTimeout(loadIcons,50);_iconsLoaded=true;
 }
 
 // ═══ CHORES DETAIL SCREEN ═══
