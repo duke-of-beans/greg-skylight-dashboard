@@ -85,6 +85,11 @@ body{font-family:'Inter',system-ui,sans-serif;color:var(--tx);overflow-x:hidden;
 .chat-mic.mic-thinking{background:var(--accent);color:#fff}
 .chat-mic.mic-speaking{background:var(--son);color:#fff}
 .cl-screen{position:fixed;inset:0;background:var(--bg);z-index:20;overflow-y:auto;padding:16px;animation:homeIn 0.3s ease-out}
+.cl-screen.still{animation:none}
+.cl-top{display:flex;align-items:center;justify-content:space-between}
+.x-close{width:38px;height:38px;border-radius:50%;background:var(--bg3);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--tx2);flex-shrink:0;-webkit-tap-highlight-color:transparent}
+.x-close:active{transform:scale(0.9)}
+.x-close svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round}
 .cl-title{font-size:24px;font-weight:800;color:var(--tx);margin:8px 0 16px}
 .cl-keep{background:linear-gradient(135deg,rgba(124,58,237,0.25),rgba(236,72,153,0.18));border:1px solid var(--border);border-radius:18px;padding:16px;margin-bottom:10px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .cl-keep:active,.cl-new:active,.cl-row:active{opacity:0.8}
@@ -410,6 +415,9 @@ function toggleExtra(id,claimed){
 
 // ═══ Boot ═══
 // ═══ Ask Greg: chat list + chats (David 2026-12-01: "like every other successful chat app") ═══
+// Close (X): straight back to his home screen from anywhere in Ask Greg (David 2026-12-01: "also add a close/X button").
+var X_BTN='<div class="x-close" onclick="showHome()" aria-label="Close"><svg viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></div>';
+var _lastLine=null; // last Greg reply shown on the "Keep going" card, kept so reopening doesn't jump
 var BACK_SVG='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>';
 function escHtml(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function dayLabel(iso){
@@ -421,24 +429,26 @@ function dayLabel(iso){
   return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+' '+d.getDate();
 }
 function openChat(){openChatList();}
+// Opens with what it already knows, then redraws in place (no second slide-in) once his chats arrive.
+// Before, the screen slid in up to three times while it loaded, which read as flashing (David 2026-12-01).
 function openChatList(){
   _currentView='chatlist';
-  renderChatList(null);
+  renderChatList(_lastLine);
   kidChat({action:'threads',person:CFG.PERSON}).then(function(data){
     if(_currentView!=='chatlist')return;
     _threads=(data&&data.threads)||[];
-    renderChatList(null);
-    if(_threads.length){
-      kidChat({action:'history',person:CFG.PERSON,thread_id:_threads[0].id}).then(function(h){
-        if(_currentView!=='chatlist'||!h||!h.rows||!h.rows.length)return;
-        renderChatList(h.rows[h.rows.length-1].response||'');
-      }).catch(function(){});
-    }
+    if(!_threads.length){renderChatList(null);return;}
+    kidChat({action:'history',person:CFG.PERSON,thread_id:_threads[0].id}).then(function(h){
+      if(_currentView!=='chatlist')return;
+      _lastLine=(h&&h.rows&&h.rows.length)?(h.rows[h.rows.length-1].response||''):null;
+      renderChatList(_lastLine);
+    }).catch(function(){if(_currentView==='chatlist')renderChatList(_lastLine);});
   }).catch(function(){});
 }
 function renderChatList(lastLine){
-  var h='<div class="cl-screen">'
-    +'<div class="chore-back" onclick="showHome()">'+BACK_SVG+' Home</div>'
+  var again=!!document.querySelector('.cl-screen');
+  var h='<div class="cl-screen'+(again?' still':'')+'">'
+    +'<div class="cl-top"><div class="chore-back" onclick="showHome()">'+BACK_SVG+' Home</div>'+X_BTN+'</div>'
     +'<div class="cl-title">Ask Greg</div>';
   if(_threads.length){
     var t=_threads[0];
@@ -467,7 +477,7 @@ function openThread(id){
   _chatHistory=[];
   var h='<div class="chat-screen" id="chatScreen">'
     +'<div class="chat-head"><div class="chore-back" onclick="openChatList()" style="padding:0">'+BACK_SVG+' Chats</div>'
-    +'<div id="chatTitle" style="font-weight:700;font-size:16px;margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escHtml(_threadTitle)+'</div></div>'
+    +'<div id="chatTitle" style="font-weight:700;font-size:16px;margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">'+escHtml(_threadTitle)+'</div>'+X_BTN+'</div>'
     +'<div class="chat-msgs" id="chatMsgs"></div>'
     +'<div class="chat-input-bar"><input class="chat-input" id="chatInput" placeholder="Ask me anything..." onkeydown="if(event.key===\'Enter\')sendChatMsg()">'
     +(_voiceAvailable?'<div class="chat-mic" id="chatMic" onclick="toggleVoice()"><svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></div>':'')
