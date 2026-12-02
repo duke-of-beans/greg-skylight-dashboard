@@ -231,15 +231,15 @@ function checkRoutines(forceRender){
     var stateChanged=newHash!==_lastCidHash||forceRender;
     _lastCidHash=newHash;
     var wasUnlocked=_unlocked;
-    if(_routines.length===0||allDone){_unlocked=true;}else{_unlocked=false;}
+    _unlocked=true; // chores no longer lock the app grid (David 2026-12-01)
     // Only re-render if state actually changed or view transition needed
     if(_unlocked&&_currentView==='home'&&!stateChanged){/* skip — home is fine */}
     else if(!_unlocked&&_currentView==='lock'&&!stateChanged){/* skip — lock is fine */}
-    else if(_currentView==='chores'){/* skip — user is in chores detail, don't yank them out */}
+    else if(_currentView==='chores'||_currentView==='chat'){/* skip — he's in chores or Ask Greg, don't yank him out */}
     else if(_unlocked){showHome();}
     else{showLock(rt);}
     document.getElementById('status').textContent=new Date().toLocaleTimeString();
-  }).catch(function(err){if(!_unlocked&&_currentView!=='chores')showOffline(err);});
+  }).catch(function(err){_unlocked=true;if(_currentView!=='home'&&_currentView!=='chores'&&_currentView!=='chat')showHome();});
 }
 
 // ═══ Optimistic toggle — instant visual, background sync ═══
