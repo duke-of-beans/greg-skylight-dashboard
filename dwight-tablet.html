@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#0f1624">
+<title>Ask Greg</title>
+<style>
+:root{--bg:#0f1624;--card:#1b2538;--accent:#4f8cff;--me:#2f6fe0;--tx:#f2f5fb;--tx2:#9fb0cc}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:system-ui,Roboto,sans-serif}
+#app{display:flex;flex-direction:column;height:100%;max-width:900px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--card)}
+header h1{margin:0;font-size:26px}
+button{font:inherit;color:var(--tx);border:0;border-radius:100px;cursor:pointer}
+#newchat{background:#2a3a58;padding:10px 18px;font-size:18px}
+#msgs{flex:1;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.b{max-width:80%;padding:14px 18px;border-radius:22px;font-size:22px;line-height:1.35;white-space:pre-wrap;word-wrap:break-word}
+.me{align-self:flex-end;background:var(--me)}
+.greg{align-self:flex-start;background:var(--card)}
+.think{align-self:flex-start;color:var(--tx2);font-style:italic;font-size:20px}
+#bar{display:flex;gap:10px;padding:14px 20px;background:var(--card)}
+#q{flex:1;background:#0f1624;color:var(--tx);border:2px solid #2a3a58;border-radius:100px;padding:14px 20px;font-size:22px;outline:none}
+#send{background:var(--accent);padding:0 28px;font-size:22px}
+</style></head>
+<body><div id="app">
+<header><h1>Ask Greg</h1><button id="newchat">New chat</button></header>
+<div id="msgs"></div>
+<div id="bar"><input id="q" placeholder="Type here" autocomplete="off" enterkeyhint="send"><button id="send">Send</button></div>
+</div>
+<script>
+// Paired-device token: passed once as #t=... by a parent, kept in this browser only, never in git.
+var DEV='';
+try{
+  var m=location.hash.match(/[#&]t=([0-9a-f]{64})/);
+  if(m){localStorage.setItem('greg_kid_device',m[1]);history.replaceState(null,'',location.pathname);}
+  DEV=localStorage.getItem('greg_kid_device')||'';
+}catch(e){}
+var FN='https://zdmxqzkqutizehynqojk.supabase.co/functions/v1/greg-kid-chat';
+var msgs=document.getElementById('msgs'),q=document.getElementById('q'),threadId=null,newThread=false,busy=false;
+function add(c,t){var d=document.createElement('div');d.className='b '+c;d.textContent=t;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d;}
+function call(p){var h={'Content-Type':'application/json'};if(DEV)h['x-kid-device']=DEV;p.person='dwight';p.surface='tablet';
+  return fetch(FN,{method:'POST',headers:h,body:JSON.stringify(p)}).then(function(r){return r.json();});}
+function send(){
+  var t=q.value.trim();if(!t||busy)return;
+  busy=true;q.value='';add('me',t);var th=add('think','Greg is thinking...');
+  var p={question:t};if(threadId)p.thread_id=threadId;else if(newThread)p.new_thread=true;
+  call(p).then(function(d){th.remove();if(d.thread_id){threadId=d.thread_id;newThread=false;}
+    add('greg',d.response||(d.error?'Greg needs Dad to check something.':'Hmm, I could not hear that. Try again?'));busy=false;})
+  .catch(function(){th.remove();add('greg','I could not reach the internet. Try again in a minute.');busy=false;});
+}
+document.getElementById('send').onclick=send;
+q.addEventListener('keydown',function(e){if(e.key==='Enter')send();});
+document.getElementById('newchat').onclick=function(){threadId=null;newThread=true;msgs.innerHTML='';add('greg','Hi Dwight! What do you want to talk about?');};
+add('greg','Hi Dwight! What do you want to talk about?');
+</script></body></html>
