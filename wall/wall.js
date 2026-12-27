@@ -391,7 +391,9 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     note: function () { sheet(function () { return sheetHead('Leave a note') + '<form data-form="note" style="display:flex;gap:14px"><input class="field" autocomplete="off" maxlength="160" aria-label="The note" placeholder="Bring your insurance card"><button class="pill go" type="submit">Leave it</button></form>'; }); },
     saveevent: function () { draft.title = $('evtitle').value; changeHome({ add_event: { title: draft.title, who: draft.who, date: draft.date, time: draft.h == null ? null : Wall.two(draft.h) + ':' + Wall.two(draft.m) } }).then(function (r) { closeSheet(); toast(/^wall-g:/.test(r.made.id) ? 'It is on the wall and in Google Calendar' : 'It is on the wall', function () { DO.dropevent(r.made.id); }); }, function (e) { toast(why(e)); }); },
     dropevent: function (id) { changeHome({ remove_event: id }).then(function () { closeSheet(); toast('Removed'); }, function () { toast('That did not save.'); }); },
-    wifi: function () { openApp('com.android.settings'); }, recheck: function () { toast('Checking the calendars'); fetchHome().then(function () { toast(online.home ? 'Calendars checked' : 'The wall cannot reach its computer'); }); }, reload: function () { location.reload(); },
+    wifi: function () { openApp('com.android.settings'); }, recheck: function () { toast('Checking the calendars'); fetchHome().then(function () { toast(online.home ? 'Calendars checked' : 'The wall cannot reach its computer'); }); }, 
+    // The kiosk app opens this page from memory, where a plain reload comes back blank.
+    reload: function () { if (window.Greg && location.protocol === 'file:') location.replace('file:///sdcard/dashboard.html'); else location.reload(); },
     greg: function () { try { if (window.gregWake) window.gregWake(view); } catch (e) {} toast('Go ahead. Greg is listening.'); }
   };
   var X = {}; // more.js adds its own buttons
