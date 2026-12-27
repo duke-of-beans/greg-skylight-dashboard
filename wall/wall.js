@@ -1,10 +1,7 @@
 var CFG = {
-  SUPABASE_URL: 'https://zdmxqzkqutizehynqojk.supabase.co',
-  SUPABASE_ANON: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpkbXhxemtxdXRpemVoeW5xb2prIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE0OTY4NjYsImV4cCI6MjA5NzA3Mjg2Nn0.Wmaowo-PiEv8CvvVYs-UAWmvIb_2m5WyUmB0aQdwbsA',
   CORTEX_URL: 'https://cortex-production-d0d7.up.railway.app',
   CORTEX_KEY: '',
-  LAT: 34.27, LON: -118.78, // Simi Valley
-  LISTS: { shopping: 'a4f1107c-d01b-4918-9f3e-cd744b8a14b4', house: '55b079b2-b624-4b2c-803c-96c275d93f43', dinner: 'f0456bc7-d6f3-41fa-b8ca-51daef76b1c8' }
+  LAT: 34.27, LON: -118.78 // Simi Valley
 };
 var LOOKS = [['daylight', 'Daylight', '#F4F6F8', '#14181D', '#A9C4DE'], ['slate', 'Slate', '#14181D', '#E6EAF0', '#3F5878'], ['pine', 'Pine', '#131A17', '#E8EEE9', '#5F8F74'], ['charcoal', 'Charcoal', '#161616', '#EDEDED', '#5F656C'], ['walnut', 'Walnut', '#1E1A16', '#F0EBE4', '#A06B50']];
 // Father and son are both named David, so the wall never says just "David".
@@ -26,16 +23,18 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
       return r.text().then(function (x) { var j = null; try { j = x ? JSON.parse(x) : null; } catch (e) {} if (!r.ok) throw new Error((j && j.error) || 'HTTP ' + r.status); return j; });
     }).then(function (v) { clearTimeout(t); return v; }, function (e) { clearTimeout(t); throw e; });
   }
-  function sb(path, method, body) {
-    return get(CFG.SUPABASE_URL + '/rest/v1/' + path, 12000, { method: method || 'GET', body: body ? JSON.stringify(body) : undefined,
-      headers: { apikey: CFG.SUPABASE_ANON, Authorization: 'Bearer ' + CFG.SUPABASE_ANON, 'Content-Type': 'application/json', Prefer: method === 'POST' ? 'return=representation' : 'return=minimal' } });
-  }
+  // The wall holds no keys. Everything private is asked of Sentinel, which answers
+  // only this house's own screens (Gregore-private surface/wall_home.py, wall_house.py).
+  function ask(path, ms, body) { return get(set.sentinel + '/v1/wall/' + path, ms || 15000, body ? { method: 'POST', body: JSON.stringify(body) } : null); }
+  function act(op, body, ms) { return ask('do', ms, Object.assign({ op: op }, body || {})).then(function (r) { return r.made; }); }
+  // Sentinel's own words are written for people; anything else becomes one plain line.
+  function why(e) { return /fetch|abort|HTTP|network/i.test(e.message) ? 'That did not save. The wall cannot reach its computer.' : e.message; }
   var P = {
     back: '<path d="m14 6-6 6 6 6"/>', basket: '<path d="M4 10h16l-1.600 9H5.600ZM8 10l3-6M16 10l-3-6"/>', star: '<path d="m12 3 2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8Z"/>',
     cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>', tv: '<rect x="3" y="5" width="18" height="13" rx="2"/><path d="m10 9 4.500 2.500L10 14ZM8 21h8"/>', greg: '<path d="M4 5h16v11H10l-5 4v-4H4Z"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"/>', check: '<path d="m5 12 5 5L20 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400"/>', moon: '<path d="M20 14.500A8 8 0 1 1 9.500 4a6.500 6.500 0 0 0 10.500 10.500Z"/>', cloud: '<path d="M7 19a4.500 4.500 0 0 1-.5-9A6 6 0 0 1 18 11.500a3.800 3.800 0 0 1-.5 7.500Z"/>',
-    rain: '<path d="M7 15a4.500 4.500 0 0 1-.5-9A6 6 0 0 1 18 7.500a3.800 3.800 0 0 1-.5 7.500M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>', fog: '<path d="M4 9h16M6 13h12M4 17h16"/>', frame: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.500" cy="10" r="1.600"/><path d="m5 17 5-4 3 2 3-4 3 4"/>', pot: '<path d="M5 10h14v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3ZM3 10h18M9 6V4M15 6V4"/>', note: '<path d="M5 4h14v11l-5 5H5ZM14 20v-5h5"/>', pin: '<path d="M12 21s7-6.500 7-11.500A7 7 0 0 0 5 9.500C5 14.500 12 21 12 21Z"/><circle cx="12" cy="9.500" r="2.500"/>',
+    rain: '<path d="M7 15a4.500 4.500 0 0 1-.5-9A6 6 0 0 1 18 7.500a3.800 3.800 0 0 1-.5 7.500M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>', fog: '<path d="M4 9h16M6 13h12M4 17h16"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>', frame: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.500" cy="10" r="1.600"/><path d="m5 17 5-4 3 2 3-4 3 4"/>', pot: '<path d="M5 10h14v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3ZM3 10h18M9 6V4M15 6V4"/>', note: '<path d="M5 4h14v11l-5 5H5ZM14 20v-5h5"/>', pin: '<path d="M12 21s7-6.500 7-11.500A7 7 0 0 0 5 9.500C5 14.500 12 21 12 21Z"/><circle cx="12" cy="9.500" r="2.500"/>',
     wifi: '<path d="M3 9a13 13 0 0 1 18 0M6 12.500a9 9 0 0 1 12 0M9 16a4.500 4.500 0 0 1 6 0"/><circle cx="12" cy="19" r=".6"/>', reload: '<path d="M20 11a8 8 0 1 0-2.300 6M20 5v6h-6"/>', music: '<circle cx="7" cy="17" r="3"/><circle cx="17" cy="15" r="3"/><path d="M10 17V6l10-2v11"/>', pencil: '<path d="m4 20 1-4L16 5l3 3L8 19Z"/>', paw: '<circle cx="7" cy="10" r="1.800"/><circle cx="12" cy="7" r="1.800"/><circle cx="17" cy="10" r="1.800"/><path d="M12 12c-3 0-5 3-5 5s2 2.500 5 2.500 5-.5 5-2.500-2-5-5-5Z"/>', shapes: '<circle cx="8" cy="8" r="4"/><path d="M13 20h8l-4-8ZM4 15h6v6H4Z"/>',
     shirt: '<path d="m8 4-5 3 2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0Z"/>', brush: '<path d="M4 20 15 9M14 5l5 5M16 3l5 5-3 3-5-5Z"/>', bowl: '<path d="M3 11h18a9 9 0 0 1-6 8.500H9A9 9 0 0 1 3 11ZM9 7V4M14 7V4"/>', bag: '<rect x="6" y="8" width="12" height="12" rx="3"/><path d="M9 8V6a3 3 0 0 1 6 0v2M9 14h6"/>', book: '<path d="M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1ZM12 6v13"/>', apple: '<path d="M12 8c-3-2-7 0-7 4.500S9 21 12 20c3 1 7-3 7-7.500S15 6 12 8ZM12 8c0-2 1-4 3-5"/>'
   };
@@ -45,73 +44,58 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
 
   // ── State ─────────────────────────────────────────────────
   var set = Object.assign({ look: 'daylight', auto: false, day: 'daylight', night: 'slate', bright: 100, offFrom: '00:00', offTo: '05:30', overnight: 'photos', frameAfter: 3, names: 'srjr', greg: false, sentinel: 'https://192.168.1.207:9443' }, load('settings', {}));
-  var home = load('home', { events: [], notes: [], calendars: [] }), wx = load('weather', null), greg = load('added', []);
-  var lists = load('lists', { shopping: [], house: [], dinner: [] }), kid = load('kid', { day: '', routines: [], done: [], extras: [], earned: [] }), tv = null;
+  var home = load('home', { events: [], notes: [], calendars: [] }), wx = load('weather', null);
+  var lists = load('lists', { shopping: [], house: [], dinner: [] }), kid = load('kid', { day: '', routines: [], done: [], extras: [], earned: [] }), tv = null, recipes = load('recipes', []), shows = load('shows', []);
   var touched = Date.now(), view = 'home', calendarOpen = false, monthOpen = false, idle = null, wokenUntil = 0, online = { home: null };
-  function events() { return (home.events || []).concat(greg); }
+  function events() { return home.events || []; }
   function T() { return window.__now ? new Date(window.__now) : new Date(); }
 
   // ── Data ──────────────────────────────────────────────────
   function fetchHome() {
-    return get(set.sentinel + '/v1/wall/home', 40000).then(function (h) { home = h; online.home = true; save('home', h); draw(); }, function () {
+    return ask('home', 40000).then(function (h) { home = h; online.home = true; save('home', h); draw(); }, function () {
       // Sentinel may only be restarting: look again soon, not in two minutes.
       online.home = false; clearTimeout(retry); if (!window.__still) retry = setTimeout(fetchHome, 15000); draw();
     });
   }
   var retry = null;
-  function changeHome(body) { return get(set.sentinel + '/v1/wall/home', 12000, { method: 'POST', body: JSON.stringify(body) }).then(function (r) { fetchHome(); return r; }); }
-  // What Greg adds by voice still lands in family_events; show it beside the calendars.
-  function fetchAdded() {
-    var now = T();
-    return sb('family_events?select=id,title,event_date,event_time,all_day,person,notes&event_date=gte.' + Wall.dayKey(Wall.addDays(now, -32)) + '&event_date=lte.' + Wall.dayKey(Wall.addDays(now, 75)) + '&order=event_date').then(function (rows) {
-      greg = (rows || []).map(function (r) {
-        var whole = r.all_day || !r.event_time, p = String(r.person || '').toLowerCase();
-        return { id: 'g' + r.id, title: r.title, allDay: whole, start: whole ? r.event_date : r.event_date + 'T' + r.event_time, end: r.event_date, place: '', note: r.notes || '',
-          who: p === 'dwight' || p === 'lilly' ? 'kids' : WHO[p] ? p : 'family' };
-      });
-      save('added', greg); draw();
-    }).catch(function () {});
-  }
+  function changeHome(body) { return ask('home', 20000, body).then(function (r) { fetchHome(); return r; }); }
   var WMO = [[0, 'clear', 'sun'], [2, 'mostly clear', 'sun'], [3, 'cloudy', 'cloud'], [48, 'foggy', 'fog'], [67, 'rainy', 'rain'], [77, 'snowy', 'cloud'], [82, 'showers', 'rain'], [86, 'snowy', 'cloud'], [99, 'stormy', 'rain']];
+  function sky(code) { return WMO.filter(function (w) { return code <= w[0]; })[0] || WMO[0]; }
   function fetchWeather() {
-    get('https://api.open-meteo.com/v1/forecast?latitude=' + CFG.LAT + '&longitude=' + CFG.LON + '&current=temperature_2m,weather_code&daily=sunrise,sunset&temperature_unit=fahrenheit&timezone=America%2FLos_Angeles&forecast_days=1').then(function (d) {
-      var k = WMO.filter(function (w) { return d.current.weather_code <= w[0]; })[0] || WMO[0];
-      wx = { t: Math.round(d.current.temperature_2m), word: k[1], icon: k[2], rise: d.daily.sunrise[0].slice(11, 16), set: d.daily.sunset[0].slice(11, 16), at: Date.now() };
+    get('https://api.open-meteo.com/v1/forecast?latitude=' + CFG.LAT + '&longitude=' + CFG.LON + '&current=temperature_2m,weather_code&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&temperature_unit=fahrenheit&timezone=America%2FLos_Angeles&forecast_days=2').then(function (d) {
+      var k = sky(d.current.weather_code), y = d.daily;
+      wx = { t: Math.round(d.current.temperature_2m), word: k[1], icon: k[2], rise: y.sunrise[0].slice(11, 16), set: y.sunset[0].slice(11, 16), at: Date.now(),
+        days: [0, 1].map(function (i) { var w = sky(y.weather_code[i]); return { hi: Math.round(y.temperature_2m_max[i]), lo: Math.round(y.temperature_2m_min[i]), rain: y.precipitation_probability_max[i] || 0, word: w[1], icon: w[2] }; }) };
       save('weather', wx); draw();
     }).catch(function () {});
   }
-  function fetchList(name) {
-    return sb('grocery_items?list_id=eq.' + CFG.LISTS[name] + '&deleted_at=is.null&bought_at=is.null&order=created_at.asc&select=id,text,checked,quantity,created_at').then(function (r) { lists[name] = r || []; save('lists', lists); draw(); }).catch(function () {});
+  function fetchHouse() {
+    return ask('house', 20000).then(function (h) {
+      lists = h.lists; kid = h.kid; recipes = h.recipes; shows = h.shows;
+      save('lists', lists); save('kid', kid); save('recipes', recipes); save('shows', shows); draw(); redrawSheet();
+    }).catch(function () {});
   }
-  function fetchLists() { return Promise.all(['shopping', 'house', 'dinner'].map(fetchList)); }
-  function addTo(name, text) {
-    text = String(text || '').replace(/\s+/g, ' ').trim(); if (!text) return;
-    sb('grocery_items', 'POST', { list_id: CFG.LISTS[name], text: text.slice(0, 80), category: 'Other', checked: false, added_by: 'wall', source: 'wall' })
-      .then(function () { fetchList(name); }, function () { toast('That did not save. Check the Wi-Fi.'); });
+  function addTo(name, text, quiet) {
+    var texts = (Array.isArray(text) ? text : [text]).map(function (t) { return String(t || '').replace(/\s+/g, ' ').trim(); }).filter(Boolean); if (!texts.length) return;
+    return act('list_add', { list: name, text: texts[0], texts: texts }).then(function (rows) {
+      fetchHouse(); if (quiet) return;
+      toast(texts.length > 1 ? texts.length + ' things added' : texts[0] + ' added', function () { change1(name, rows.map(function (r) { return r.id; }), { removed: true }); });
+    }, function (e) { toast(why(e)); });
   }
-  function patch(name, id, body) { return sb('grocery_items?id=' + (Array.isArray(id) ? 'in.(' + id.join(',') + ')' : 'eq.' + id), 'PATCH', body).then(function () { return fetchList(name); }, function () { toast('That did not save. Check the Wi-Fi.'); fetchList(name); }); }
-  function fetchKid() {
-    var d = Wall.dayKey(T());
-    return Promise.all([sb('greg_routines?person=eq.dwight&order=sort_order.asc'), sb('greg_routine_completions?person=eq.dwight&completed_date=eq.' + d), sb('greg_extra_chores?or=(person.eq.dwight,person.is.null)&always_available=eq.true&order=points.asc'), sb('greg_chore_completions?person=eq.dwight&completed_date=eq.' + d)])
-      .then(function (r) { kid = { day: d, routines: r[0] || [], done: (r[1] || []).map(function (c) { return c.routine_id; }), extras: r[2] || [], earned: (r[3] || []).map(function (c) { return c.chore_id; }) }; save('kid', kid); draw(); }).catch(function () {});
-  }
-  function toggleKid(table, col, list, id) {
-    var i = list.indexOf(id), d = Wall.dayKey(T()), row = { person: 'dwight', completed_date: d }; row[col] = id;
-    if (i < 0) list.push(id); else list.splice(i, 1);
-    draw(); redrawSheet();
-    (i < 0 ? sb(table, 'POST', row) : sb(table + '?' + col + '=eq.' + id + '&person=eq.dwight&completed_date=eq.' + d, 'DELETE')).then(fetchKid, fetchKid);
+  function change1(name, ids, body) { return act('list_set', Object.assign({ list: name, ids: [].concat(ids) }, body)).then(fetchHouse, function (e) { toast(why(e)); fetchHouse(); }); }
+  function toggleKid(op, list, id) {
+    var i = list.indexOf(id); if (i < 0) list.push(id); else list.splice(i, 1);
+    draw(); redrawSheet(); act(op, { id: id, on: i < 0 }).then(fetchHouse, function (e) { toast(why(e)); fetchHouse(); });
     return i < 0;
   }
   function fetchTv() { get(set.sentinel + '/v1/roku-state', 6000).then(function (t) { tv = t; draw(); }, function () { tv = null; draw(); }); }
 
   // ── Photos ────────────────────────────────────────────────
-  var shots = [], shot = -1, face = 0;
+  var shots = [], shot = -1, face = 0; // each { url, w, h, taken }
   function fetchPhotos() {
-    get(CFG.SUPABASE_URL + '/functions/v1/photos-proxy', 30000).then(function (d) {
-      var got = (d && d.photos || []).filter(function (p) { return typeof p === 'string' || p.type !== 'video'; }).map(function (p) { return typeof p === 'string' ? p : p.url; });
-      if (!got.length) return;
-      for (var i = got.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = got[i]; got[i] = got[j]; got[j] = t; }
-      var first = !shots.length; shots = got; if (first) nextShot();
+    ask('photos', 70000).then(function (d) {
+      if (!d.photos.length) return;
+      var first = !shots.length; shots = Wall.albumOrder(d.photos, T(), Math.random); shot = -1; if (first) nextShot();
     }).catch(function () {});
   }
   var framing = false, pic = 0, picTurn = 0;
@@ -120,29 +104,25 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     $('frame').classList.toggle('on', on); $('frame').classList.toggle('dim', dim);
     if (on) {
       var n = Wall.nextEvent(events(), now), same = n && Wall.dayKey(Wall.when(n.start)) === Wall.dayKey(now);
-      put($('framenext'), n ? dot(n.who) + (same ? '' : 'Tomorrow, ') + Wall.clockAp(Wall.when(n.start)) + ', ' + esc(n.title.length > 46 ? n.title.slice(0, 45) + '…' : n.title) : 'Nothing scheduled');
+      put($('framenext'), n ? dot(n.who) + (same ? '' : 'Tomorrow, ') + Wall.clockAp(Wall.when(n.start)) + ', <span class="clip" style="font:inherit;max-width:520px">' + esc(n.title) + '</span>' : 'Nothing scheduled');
     }
-    if (on !== framing) { framing = on; if (on) nextPic(); }
+    if (on !== framing) { framing = on; turns = 0; if (on) nextPic(); else $('framecard').classList.remove('on'); }
   }
-  // The photo service hands out cropped copies, and its video stills carry a play
-  // button. Google serves the whole picture, without the button, for the asking.
-  function whole(url) { return url.replace(/=[^=\/]*$/, '=w1920-h1080-no'); }
-  function picture(i, done) {
-    var im = new Image(); im.alt = '';
-    im.onload = function () { done(im, im.naturalWidth / im.naturalHeight); }; im.onerror = function () { done(null, 0); };
-    im.src = whole(shots[i % shots.length]);
-  }
+  function sized(p) { return /^file:/.test(p.url) ? p.url : p.url + '=w1920-h1080-no'; } // the whole picture, and no play button on a film's still
+  function picture(p, done) { var im = new Image(); im.alt = ''; im.onload = function () { done(im); }; im.onerror = function () { done(null); }; im.src = sized(p); }
+  var turns = 0;
   function nextPic() {
     if (!framing || !shots.length) return;
-    var turn = ++picTurn; shot = (shot + 1) % shots.length;
-    picture(shot, function (one, shape) {
-      if (!one) return;
-      if (shape > 1 || shots.length < 2) return hang([one], shape, turn);
-      picture(shot + 1, function (two, other) {
-        var pair = two && other <= 1;
-        if (pair && turn === picTurn) shot = (shot + 1) % shots.length;
-        hang(pair ? [one, two] : [one], shape, turn);
-      });
+    // Mornings and evenings, every fourth picture shares the screen with the day.
+    var now = T(), h = now.getHours(), card = turns++ % 4 === 1 && (h >= 6 && h < 11 || h >= 17 && h < 22) ? h < 11 ? 0 : 1 : -1;
+    $('framecard').classList.toggle('on', card >= 0); $('frame').classList.toggle('carded', card >= 0); if (card >= 0) put($('framecard'), dayCard(card, now));
+    var turn = ++picTurn, one = shots[shot = (shot + 1) % shots.length], two = shots[(shot + 1) % shots.length], pair = card < 0 && shots.length > 1 && one.w < one.h && two.w < two.h;
+    if (pair) shot = (shot + 1) % shots.length;
+    put($('framewhen'), esc(Wall.whenTaken(one.taken, now)));
+    picture(one, function (a) {
+      if (!a) return;
+      if (!pair) return hang([a], one.w / one.h, turn);
+      picture(two, function (b) { hang(b ? [a, b] : [a], one.w / one.h, turn); });
     });
   }
   function hang(ims, shape, turn) {
@@ -157,7 +137,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     if (framing) return nextPic();
     if (!shots.length || view !== 'home') return;
     shot = (shot + 1) % shots.length;
-    var img = new Image(), url = whole(shots[shot]);
+    var img = new Image(), url = sized(shots[shot]);
     img.onload = function () {
       var els = all('#photo .shot'), to = els[face = 1 - face];
       to.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
@@ -165,6 +145,15 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     };
     img.src = url;
   }
+
+  // One day at a glance: in the photo frame, and as a page.
+  function dayName(d, now) { return d ? 'Tomorrow, ' + Wall.DAYS[Wall.addDays(now, 1).getDay()] : 'Today, ' + Wall.DAYS[now.getDay()]; }
+  function skyLine(d) { var w = wx && wx.days && Date.now() - wx.at < 6 * 3600000 && wx.days[d]; return w ? { w: w, text: w.hi + '° and ' + w.word + (w.rain >= 50 ? ', rain likely' : w.rain >= 25 ? ', maybe rain' : '') } : null; }
+  function dayRows(d, now, n) {
+    var l = Wall.eventsOn(events(), Wall.addDays(now, d)); if (!d) l = l.filter(function (e) { return e.allDay || Wall.isAhead(e, now); });
+    return l.slice(0, n).map(function (e) { return '<div class="lrow">' + dot(e.who) + '<span class="tm">' + (e.allDay ? 'All day' : Wall.clockAp(Wall.when(e.start))) + '</span><span class="clip" style="font-weight:600">' + esc(e.title) + '</span><span class="who">' + WHO[e.who] + '</span></div>'; }).join('') + (l.length > n ? '<div style="padding-top:8px">and ' + (l.length - n) + ' more</div>' : '') || '<div class="lrow" style="border:0">' + ic('check') + (d ? 'Nothing scheduled' : 'Nothing more today') + '</div>';
+  }
+  function dayCard(d, now) { var s = skyLine(d); return '<h2>' + dayName(d, now) + '</h2>' + (s ? '<p>' + ic(s.w.icon, 36) + s.text + '</p>' : '') + dayRows(d, now, 5); }
 
   // ── Drawing: home ─────────────────────────────────────────
   function draw() {
@@ -222,7 +211,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   }
 
   // ── Drawing: pages ────────────────────────────────────────
-  var TITLES = { household: 'Household', kids: 'Kids', plan: 'Plan &amp; Remember', entertainment: 'Entertainment', settings: 'Settings' };
+  var TITLES = { day: 'The day', household: 'Household', kids: 'Kids', plan: 'Plan &amp; Remember', entertainment: 'Entertainment', settings: 'Settings' };
   function drawPage(now) {
     put($('title'), TITLES[view]);
     var n = Wall.nextEvent(events(), now);
@@ -233,7 +222,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     return lists[name].map(function (i) { return '<button class="row' + (i.checked ? ' off' : '') + '" data-item="' + name + ':' + i.id + '"><span class="box">' + (i.checked ? ic('check', 26) : '') + '</span><span class="nm clip">' + esc(i.text) + (i.quantity && i.quantity !== '1' ? ' ×' + esc(i.quantity) : '') + '</span>' + (i.checked ? '<span class="side">' + side + '</span>' : '') + '</button>'; }).join('');
   }
   var APPS = [['com.google.android.youtube', 'YouTube'], ['com.netflix.mediaclient', 'Netflix'], ['com.disney.disneyplus', 'Disney+'], ['com.amazon.avod.thirdpartyclient', 'Prime Video'], ['com.cbs.app', 'Paramount+'], ['com.peacocktv.peacockandroid', 'Peacock'], ['com.tubitv', 'Tubi'], ['tv.pluto.android', 'Pluto TV'], ['com.tribtv.ktla2', 'KTLA'], ['com.google.android.apps.youtube.kids', 'YouTube Kids']];
-  var LISTEN = [['com.spotify.music', 'Spotify'], ['com.amazon.kindle', 'Kindle'], ['com.google.android.apps.maps', 'Maps']], icons = {};
+  var LISTEN = [['com.amazon.kindle', 'Kindle'], ['com.google.android.apps.maps', 'Maps']], icons = {};
   function appIcon(pkg) { if (icons[pkg] === undefined) { icons[pkg] = ''; if (bridge('getAppIcon')) try { icons[pkg] = Greg.getAppIcon(pkg) || ''; } catch (e) {} } return icons[pkg] ? '<img alt="" src="data:image/png;base64,' + icons[pkg] + '" style="width:52px;height:52px;border-radius:12px">' : ''; }
   function app(a) { return '<button class="card" data-app="' + a[0] + '" style="flex:1;height:118px;border-width:1px;flex-direction:row;font-size:' + (a[1].length > 10 ? 23 : 26) + 'px;font-weight:600;text-align:left">' + appIcon(a[0]) + a[1] + '</button>'; }
   function kidIcon(t) { t = t.toLowerCase(); return /dress|pj|shirt/.test(t) ? 'shirt' : /teeth|brush/.test(t) ? 'brush' : /breakfast|eat/.test(t) ? 'bowl' : /backpack|bag/.test(t) ? 'bag' : /homework|book|story|read/.test(t) ? 'book' : /snack/.test(t) ? 'apple' : 'star'; }
@@ -243,17 +232,18 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
       var dinner = lists.dinner.filter(function (d) { return Wall.dayKey(new Date(d.created_at)) === Wall.dayKey(now); }).pop();
       var cart = lists.shopping.filter(function (i) { return i.checked; }).length, did = lists.house.filter(function (i) { return i.checked; }).length;
       return '<section style="position:absolute;left:44px;top:116px;width:640px"><h2>Shopping</h2><div class="scroll" style="height:432px;margin-top:4px">' + (items('shopping', 'In cart') || '<div class="empty">Nothing on the list.</div>') + '</div><div style="display:flex;gap:14px;margin-top:18px"><button class="pill" style="flex:1" data-do="add:shopping">' + ic('plus') + 'Add something</button>' + (cart ? '<button class="pill" data-do="clear:shopping">' + ic('check') + 'Bought ' + (cart === 1 ? 'it' : 'all ' + cart) + '</button>' : '') + '</div></section>'
-        + '<section style="position:absolute;left:740px;top:116px;width:496px"><h2>Dinner tonight</h2><button class="panel" data-do="add:dinner" style="display:flex;align-items:center;gap:22px;width:100%;margin-top:10px">' + ic('pot', 54, 'color:var(--dadtx)') + '<span class="clip2" style="font-size:' + (dinner ? 34 : 28) + 'px;font-weight:600;line-height:1.15">' + (dinner ? esc(dinner.text) : 'Tap to say what it is') + '</span></button>'
-        + '<h2 style="margin-top:28px">Around the house</h2><div class="scroll" style="height:246px;margin-top:4px">' + (items('house', 'Done') || '<div class="empty">All done.</div>') + '</div><div style="display:flex;gap:14px;margin-top:18px"><button class="pill" style="flex:1" data-do="add:house">' + ic('plus') + 'Add a job</button>' + (did ? '<button class="pill" data-do="clear:house">Clear done</button>' : '') + '</div></section>';
+        + '<section style="position:absolute;left:740px;top:116px;width:496px"><div style="display:flex;align-items:center;justify-content:space-between"><h2>Dinner tonight</h2><button class="soft" data-go="cookbook">' + ic('book', 24) + 'Cookbook</button></div><button class="panel" data-do="add:dinner" style="display:flex;align-items:center;gap:22px;width:100%;margin-top:12px">' + ic('pot', 54, 'color:var(--dadtx)') + '<span class="clip2" style="font-size:' + (dinner ? 34 : 28) + 'px;font-weight:600;line-height:1.15">' + (dinner ? esc(dinner.text) : 'Tap to say what it is') + '</span></button>'
+        + '<h2 style="margin-top:22px">Around the house</h2><div class="scroll" style="height:236px;margin-top:4px">' + (items('house', 'Done') || '<div class="empty">All done.</div>') + '</div><div style="display:flex;gap:14px;margin-top:18px"><button class="pill" style="flex:1" data-do="add:house">' + ic('plus') + 'Add a job</button>' + (did ? '<button class="pill" data-do="clear:house">Clear done</button>' : '') + '</div></section>';
     },
     kids: function (now) {
       var type = Wall.routineNow(now), steps = kid.routines.filter(function (r) { return r.routine_type === type; }), today = kid.day === Wall.dayKey(now), isDone = function (r) { return today && kid.done.indexOf(r.id) > -1; };
-      var n = steps.filter(isDone).length, pts = today ? kid.extras.filter(function (x) { return kid.earned.indexOf(x.id) > -1; }).reduce(function (a, x) { return a + (x.points || 1); }, 0) : 0;
+      var n = steps.filter(isDone).length, all = steps.length && n === steps.length, bank = kid.bank || 0;
       var next = events().filter(function (e) { return e.who === 'kids' && Wall.when(e.start) > now; }).sort(function (a, b) { return Wall.when(a.start) - Wall.when(b.start); })[0];
-      return '<section style="position:absolute;left:44px;right:44px;top:112px"><div style="display:flex;align-items:center;gap:16px"><h2>Dwight, ' + { morning: 'this morning', after_school: 'after school', bedtime: 'bedtime' }[type] + '</h2>' + (steps.length ? '<span class="kidsc" style="font-size:22px">' + (n === steps.length ? 'All done' : n + ' of ' + steps.length + ' done') + '</span>' : '') + '<button class="soft" data-do="extras" style="margin-left:auto">' + ic('star', 24) + (pts ? pts + (pts === 1 ? ' point' : ' points') + ' today' : 'Extra jobs') + '</button></div>'
-        + '<div style="display:grid;grid-template-columns:repeat(' + Math.max(3, steps.length) + ',minmax(0,1fr));gap:16px;margin-top:12px">' + (steps.map(function (r) { var d = isDone(r); return '<button class="card' + (d ? ' done' : '') + '" data-step="' + r.id + '" style="height:206px;font-size:26px">' + ic(d ? 'check' : kidIcon(r.title), 62) + esc(r.title) + '<span style="font-size:20px;color:var(' + (d ? '--kidstx' : '--tx3') + ')">' + (d ? 'Done' : 'Tap when done') + '</span></button>'; }).join('') || '<div class="empty">Nothing on the list right now.</div>') + '</div></section>'
-        + '<section style="position:absolute;left:44px;right:44px;top:404px"><h2>Lilly, play</h2><div style="display:flex;gap:16px;margin-top:12px;height:156px">' + [['draw', 'pencil', 'Draw', '#C4B5FD'], ['animals', 'paw', 'Animals', '#FBBF77'], ['music', 'music', 'Music', '#9CC9FB'], ['shapes', 'shapes', 'Shapes', '#86EFAC']].map(function (t) { return '<button class="toy card" data-play="' + t[0] + '" style="background:' + t[3] + ';border:0;flex-direction:row">' + ic(t[1], 46) + t[2] + '</button>'; }).join('') + '</div></section>'
-        + (next ? '<div class="clip" style="position:absolute;left:44px;right:44px;top:642px;display:flex;align-items:center;gap:12px;color:var(--tx2)">' + ic('cal') + esc(next.title) + ', ' + (Wall.dayKey(Wall.when(next.start)) === Wall.dayKey(now) ? 'today' : Wall.DAYS[Wall.when(next.start).getDay()] + ', ' + Wall.monthDay(Wall.when(next.start))) + (next.allDay ? '' : ' at ' + Wall.clockAp(Wall.when(next.start))) + '</div>' : '');
+      return '<section style="position:absolute;left:44px;right:44px;top:104px"><div style="display:flex;align-items:center;gap:14px"><h2>Dwight, ' + { morning: 'this morning', after_school: 'after school', bedtime: 'bedtime' }[type] + '</h2>' + (steps.length ? '<span class="kidsc" style="font-size:22px">' + (all ? 'All done' : n + ' of ' + steps.length + ' done') + '</span>' : '')
+        + '<span style="margin-left:auto;display:flex;gap:12px">' + (all && type !== 'bedtime' ? '<button class="soft" data-do="shows">' + ic('tv', 24) + 'Pick a show</button>' : '') + '<button class="soft" data-do="extras">' + ic('star', 24) + (bank ? bank + (bank === 1 ? ' point' : ' points') : 'Earn points') + '</button><button class="soft" data-go="askgreg">' + ic('greg', 24) + 'Ask Greg</button></span></div>'
+        + '<div style="display:grid;grid-template-columns:repeat(' + Math.max(3, steps.length) + ',minmax(0,1fr));gap:16px;margin-top:12px">' + (steps.map(function (r) { var d = isDone(r); return '<button class="card' + (d ? ' done' : '') + '" data-step="' + r.id + '" style="height:174px;font-size:26px;gap:8px">' + ic(d ? 'check' : kidIcon(r.title), 56) + esc(r.title) + '<span style="font-size:20px;color:var(' + (d ? '--kidstx' : '--tx3') + ')">' + (d ? 'Done' : 'Tap when done') + '</span></button>'; }).join('') || '<div class="empty">Nothing on the list right now.</div>') + '</div></section>'
+        + '<section style="position:absolute;left:44px;right:44px;top:358px"><h2>Lilly, play</h2><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:10px">' + [['draw', 'pencil', 'Draw', '#C4B5FD'], ['animals', 'paw', 'Animals', '#FBBF77'], ['songs', 'music', 'Songs', '#FDA4AF'], ['stories', 'book', 'Stories', '#F9D66B'], ['music', 'music', 'Piano', '#9CC9FB'], ['shapes', 'shapes', 'Shapes', '#86EFAC'], ['match', 'frame', 'Match', '#7DD3C8'], ['stickers', 'star', 'Stickers', '#E9B8F0']].map(function (t) { return '<button class="toy card" data-play="' + t[0] + '" style="height:110px;background:' + t[3] + ';border:0;flex-direction:row">' + ic(t[1], 42) + t[2] + '</button>'; }).join('') + '</div></section>'
+        + (next ? '<div class="clip" style="position:absolute;left:44px;right:44px;top:660px;display:flex;align-items:center;gap:12px;color:var(--tx2)">' + ic('cal') + esc(next.title) + ', ' + (Wall.dayKey(Wall.when(next.start)) === Wall.dayKey(now) ? 'today' : Wall.DAYS[Wall.when(next.start).getDay()] + ', ' + Wall.monthDay(Wall.when(next.start))) + (next.allDay ? '' : ' at ' + Wall.clockAp(Wall.when(next.start))) + '</div>' : '');
     },
     plan: function (now) {
       var ev = events(), h = '';
@@ -285,8 +275,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     entertainment: function () {
       var on = tv && !tv.error && tv.tv_on, line = !tv || tv.error ? 'Not connected' : on && tv.is_playing_content ? 'Playing ' + esc(tv.app) : on ? 'On' + (tv.app ? ', ' + esc(tv.app) + ' was last' : '') : 'Off';
       return '<section style="position:absolute;left:44px;right:44px;top:116px"><h2>Watch here</h2><div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin-top:12px">' + APPS.map(app).join('') + '</div></section>'
-        + '<section style="position:absolute;left:44px;top:446px;width:720px"><h2>Listen, read, look up</h2><div style="display:flex;gap:16px;margin-top:12px">' + LISTEN.map(app).join('') + '</div></section>'
-        + '<section style="position:absolute;left:804px;top:446px;width:432px"><h2>On the TV</h2><div class="panel" style="margin-top:12px;height:118px;display:flex;align-items:center;gap:22px">' + ic('tv', 44) + '<div style="min-width:0"><div style="font-size:28px;font-weight:600">Living room</div><div class="clip" style="font-size:22px;color:var(--tx2)">' + line + '</div></div></div></section>'
+        + '<section style="position:absolute;left:44px;top:446px;width:720px"><h2>Listen, read, look up</h2><div style="display:flex;gap:16px;margin-top:12px"><button class="card" data-go="music" style="flex:1;height:118px;border-width:1px;flex-direction:row;font-size:26px;font-weight:600">' + ic('music', 44, 'color:var(--gregtx)') + 'Music</button>' + LISTEN.map(app).join('') + '</div></section>'
+        + '<section style="position:absolute;left:804px;top:446px;width:432px"><h2>On the TV</h2><button class="panel" data-go="tv" style="margin-top:12px;width:100%;height:118px;display:flex;align-items:center;gap:22px">' + ic('tv', 44) + '<div style="min-width:0"><div style="font-size:28px;font-weight:600">Living room</div><div class="clip" style="font-size:22px;color:var(--tx2)">' + line + '</div></div></button></section>'
         + '<div style="position:absolute;left:44px;right:44px;top:622px;font-size:22px;color:var(--tx2)">To come back here, press the round button that floats on the screen.</div>';
     },
     settings: function (now) {
@@ -296,14 +286,14 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
       var cur = Wall.look(set, now, wx), cals = (home.calendars || []).filter(function (c) { return c.owner !== 'family'; });
       return '<section style="position:absolute;left:44px;top:116px;width:650px"><h2 style="margin-bottom:14px">Look</h2><div style="display:flex;gap:16px">' + LOOKS.map(function (l) { return '<button class="sw' + (l[0] === cur ? ' on' : '') + '" data-look-pick="' + l[0] + '" aria-pressed="' + (l[0] === cur) + '"><i style="background:' + l[2] + ';--a:' + l[4] + ';color:' + l[3] + '"><u>' + Wall.clock(now) + '</u></i>' + l[1] + '</button>'; }).join('') + '</div>'
         + '<h2 style="margin:26px 0 10px">Day and night</h2><div class="panel" style="padding:8px 24px"><div class="set">Change the look at sunrise and sunset<span class="r"><button class="soft' + (set.auto ? ' on' : '') + '" data-do="auto">' + (set.auto ? ic('check', 22) + 'On' : 'Off') + '</button></span></div><div class="set" style="border:0;' + (set.auto ? '' : 'opacity:.5') + '">' + ic('sun') + 'By day ' + pick('day', name(set.day)) + '<span class="r">' + ic('moon') + 'At night ' + pick('night', name(set.night)) + '</span></div></div>'
-        + '<div class="set" style="border:0;margin-top:14px">' + ic('greg', 30, 'color:var(--gregtx)') + '<span>Greg above the wall</span><span class="r"><button class="soft' + (set.greg ? ' on' : '') + '" data-do="gregon">' + (set.greg ? ic('check', 22) + 'On' : 'Off') + '</button></span></div><div style="font-size:20px;color:var(--tx2)">Adds the Greg button. Everything else works the same without him.</div><div class="set" style="border:0;min-height:60px">' + dot('dad') + dot('david') + '<span>Names</span><span class="r">' + pick('names', NAMES[set.names].join(' and ')) + '</span></div></section>'
+        + '<div class="set" style="border:0;margin-top:14px">' + ic('greg', 30, 'color:var(--gregtx)') + '<span>Greg above the wall</span><span class="r"><button class="soft' + (set.greg ? ' on' : '') + '" data-do="gregon">' + (set.greg ? ic('check', 22) + 'On' : 'Off') + '</button><button class="soft" data-do="speaking">What he says</button></span></div><div style="font-size:20px;color:var(--tx2)">Adds the Greg button. Everything else works the same without him.</div><div class="set" style="border:0;min-height:60px">' + dot('dad') + dot('david') + '<span>Names</span><span class="r">' + pick('names', NAMES[set.names].join(' and ')) + '</span></div></section>'
         + '<section style="position:absolute;left:740px;top:116px;width:496px"><h2>This wall</h2>'
         + '<div class="set">' + ic('wifi') + '<span>Wi-Fi<br><span style="font-size:20px;color:var(--tx2)">' + (navigator.onLine ? 'Connected' : 'Not connected') + '</span></span><span class="r"><button class="soft" data-do="wifi">Change</button></span></div>'
         + '<div class="set">' + ic('sun') + '<span>Brightness</span><span class="r"><input type="range" min="25" max="100" step="5" value="' + set.bright + '" aria-label="Brightness" id="bright"></span></div>'
         + '<div class="set">' + ic('moon') + '<span>Overnight</span><span class="r">' + pick('overnight', { photos: 'Dim photos', clock: 'Dim clock', black: 'Screen off' }[set.overnight]) + '</span></div>'
         + '<div class="set"><span style="width:28px"></span><span>From</span>' + pick('offFrom', hour(set.offFrom)) + '<span>to</span>' + pick('offTo', hour(set.offTo)) + '</div>'
         + '<div class="set">' + ic('frame') + '<span>Photo frame</span><span class="r">' + pick('frameAfter', set.frameAfter ? 'After ' + set.frameAfter + ' min' : 'Never') + '</span></div>'
-        + '<div class="set">' + ic('cal') + '<span>Calendars<br><span style="font-size:20px;color:var(--tx2)">' + (cals.map(function (c) { return esc(WHO[c.owner] || c.name) + (c.state === 'ok' ? ', connected' : c.state === 'not_shared' ? ', waiting to be shared' : ', reconnecting'); }).join('<br>') || 'Not connected yet') + '</span></span><span class="r"><button class="soft" data-do="recheck">Check now</button></span></div>'
+        + '<div class="set">' + ic('cal') + '<span>Calendars<br><span style="font-size:20px;color:var(--tx2)">' + (home.saves_to_google ? '' : 'New events stay on this wall<br>') + (cals.map(function (c) { return esc(WHO[c.owner] || c.name) + (c.state === 'ok' ? ', connected' : c.state === 'not_shared' ? ', waiting to be shared' : ', reconnecting'); }).join('<br>') || 'Not connected yet') + '</span></span><span class="r"><button class="soft" data-do="recheck">Check now</button></span></div>'
         + '<div class="set" style="border:0">' + ic('reload') + '<span>Reload the wall</span><span class="r"><button class="soft" data-do="reload">Reload</button></span></div></section>';
     }
   };
@@ -338,7 +328,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     var d = Wall.when(key);
     sheet(function () {
       var l = Wall.eventsOn(events(), d);
-      return sheetHead(Wall.DAYS[d.getDay()] + ', ' + Wall.monthDay(d)) + (l.map(function (e) { return '<div class="row" style="padding:12px 0;align-items:flex-start">' + '<span style="padding-top:11px">' + dot(e.who) + '</span><span style="width:130px;flex:none;color:var(--tx2);padding-top:2px">' + (e.allDay ? 'All day' : Wall.clockAp(Wall.when(e.start))) + '</span><span style="min-width:0"><span style="font-size:30px;font-weight:600">' + esc(e.title) + '</span>' + (detail(e) ? '<br><span style="color:var(--tx2)">' + esc(detail(e)) + '</span>' : '') + '</span>' + (/^wall-/.test(e.id) ? '<button class="soft side" data-do="dropevent:' + esc(e.id) + '">Remove</button>' : '<span class="side ' + e.who + 'c">' + WHO[e.who] + '</span>') + '</div>'; }).join('') || '<div class="empty" style="font-size:28px">Nothing scheduled.</div>') + '<button class="pill" data-do="eventon:' + key + '" style="margin-top:20px">' + ic('plus') + 'Add an event</button>';
+      return sheetHead(Wall.DAYS[d.getDay()] + ', ' + Wall.monthDay(d)) + (l.map(function (e) { return '<div class="row" style="padding:12px 0;align-items:flex-start">' + '<span style="padding-top:11px">' + dot(e.who) + '</span><span style="width:130px;flex:none;color:var(--tx2);padding-top:2px">' + (e.allDay ? 'All day' : Wall.clockAp(Wall.when(e.start))) + '</span><span style="min-width:0"><span style="font-size:30px;font-weight:600">' + esc(e.title) + '</span>' + (detail(e) ? '<br><span style="color:var(--tx2)">' + esc(detail(e)) + '</span>' : '') + '</span>' + (/^(wall|voice)-/.test(e.id) ? '<button class="soft side" data-do="dropevent:' + esc(e.id) + '">Remove</button>' : '<span class="side ' + e.who + 'c">' + WHO[e.who] + '</span>') + '</div>'; }).join('') || '<div class="empty" style="font-size:28px">Nothing scheduled.</div>') + '<button class="pill" data-do="eventon:' + key + '" style="margin-top:20px">' + ic('plus') + 'Add an event</button>';
     });
   }
   function pickSheet(key) {
@@ -350,10 +340,6 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     else { title = key === 'offFrom' ? 'Overnight starts' : 'Overnight ends'; opts = []; for (var i = 0; i < 24; i++) { var h = (key === 'offFrom' ? 20 : 4) * 60 + i * 30, v = Wall.two(Math.floor(h / 60) % 24) + ':' + Wall.two(h % 60); opts.push([v, Wall.clockAp(new Date(2000, 0, 1, +v.slice(0, 2), +v.slice(3)))]); } }
     sheet(function () { return sheetHead(title) + '<div class="chips">' + opts.map(function (o) { return '<button class="soft' + (set[key] === o[0] ? ' on' : '') + '" data-set="' + key + '=' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>'; });
   }
-  function extrasSheet() {
-    sheet(function () { return sheetHead('Dwight, extra jobs') + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px">' + kid.extras.map(function (x) { var d = kid.earned.indexOf(x.id) > -1; return '<button class="card' + (d ? ' done' : '') + '" data-extra="' + x.id + '" style="min-height:130px;font-size:24px">' + esc(x.title) + '<span class="kidsc" style="font-size:22px">' + (d ? 'Done, ' : '') + '+' + (x.points || 1) + '</span></button>'; }).join('') + '</div>'; });
-  }
-
   // ── Lilly's play ──────────────────────────────────────────
   var audio = null;
   function tone(f, at, len, type) {
@@ -370,13 +356,15 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     Sheep: ['Baa!', '#4A4A4A', '<circle cx="30" cy="34" r="17" fill="#fff"/><circle cx="50" cy="25" r="18" fill="#fff"/><circle cx="70" cy="34" r="17" fill="#fff"/><circle cx="24" cy="56" r="17" fill="#fff"/><circle cx="76" cy="56" r="17" fill="#fff"/><circle cx="50" cy="66" r="22" fill="#fff"/><ellipse cx="50" cy="54" rx="21" ry="25" fill="C"/>@lite<path d="M44 68q6 5 12 0" stroke="#fff" stroke-width="2.500" fill="none"/>']
   };
   function beast(n) { var b = BEASTS[n]; return '<svg viewBox="0 0 100 100" style="width:190px;height:190px" stroke-linecap="round">' + b[2].replace(/"C"/g, '"' + b[1] + '"').replace('@eyes', '<circle cx="38" cy="48" r="4.500" fill="#14181D"/><circle cx="62" cy="48" r="4.500" fill="#14181D"/><circle cx="39.500" cy="46.500" r="1.500" fill="#fff"/><circle cx="63.500" cy="46.500" r="1.500" fill="#fff"/>').replace('@lite', '<circle cx="42" cy="50" r="5" fill="#fff"/><circle cx="58" cy="50" r="5" fill="#fff"/><circle cx="42" cy="51" r="2.500" fill="#14181D"/><circle cx="58" cy="51" r="2.500" fill="#14181D"/>') + '</svg>'; }
-  var SHAPES = { circle: '<circle cx="50" cy="50" r="40"/>', square: '<rect x="12" y="12" width="76" height="76" rx="8"/>', triangle: '<path d="M50 10 92 86H8Z"/>', star: '<path d="m50 6 13 28 31 4-23 21 6 31-27-15-27 15 6-31L6 38l31-4Z"/>', heart: '<path d="M50 88C10 58 8 38 14 26c8-15 27-15 36 2 9-17 28-17 36-2 6 12 4 32-36 62Z"/>' }, SHADE = { circle: '#EF6A6A', square: '#4C9BE8', triangle: '#3FBF7F', star: '#F5B92E', heart: '#E27BC0' }, want = null, row = [];
+  var SHAPES = { circle: '<circle cx="50" cy="50" r="40"/>', square: '<rect x="12" y="12" width="76" height="76" rx="8"/>', triangle: '<path d="M50 10 92 86H8Z"/>', star: '<path d="m50 6 13 28 31 4-23 21 6 31-27-15-27 15 6-31L6 38l31-4Z"/>', heart: '<path d="M50 88C10 58 8 38 14 26c8-15 27-15 36 2 9-17 28-17 36-2 6 12 4 32-36 62Z"/>' }, SHADE = { circle: '#EF6A6A', square: '#4C9BE8', triangle: '#3FBF7F', star: '#F5B92E', heart: '#E27BC0' }, want = null, row = [], right = 0;
   function shape(n, size, fill) { return '<svg viewBox="0 0 100 100" style="width:' + size + 'px;height:' + size + 'px;fill:' + (fill || SHADE[n]) + '">' + SHAPES[n] + '</svg>'; }
   function newShapes() { row = Object.keys(SHAPES).sort(function () { return Math.random() - 0.5; }).slice(0, 3); want = row[Math.floor(Math.random() * 3)]; }
+  var PLAY = {}; // more.js adds songs, stories, matching and stickers
   function play(what) {
     var body = $('gregDisplayBody');
+    if (PLAY[what]) return PLAY[what]();
     if (what === 'draw') { window.gregDisplay.show({ kind: 'interactive', view: 'chalkboard', title: 'Draw', timeout_s: 0 }); return; }
-    window.gregDisplay.show({ kind: 'generated', title: { animals: 'Animals', music: 'Music', shapes: 'Shapes' }[what], html: ' ', timeout_s: 0 });
+    window.gregDisplay.show({ kind: 'generated', title: { animals: 'Animals', music: 'Piano', shapes: 'Shapes' }[what], html: ' ', timeout_s: 0 });
     if (what === 'animals') body.innerHTML = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px">' + Object.keys(BEASTS).map(function (n, i) { return '<button class="card" data-beast="' + n + '" style="height:284px;border:0;color:#14181D;font-size:30px;background:' + ['#FDE7C7', '#D6E8FB', '#D8F5E3', '#FDE0E6', '#E3DBFB', '#DDEBD0'][i] + '">' + beast(n) + n + '</button>'; }).join('') + '</div>';
     if (what === 'music') body.innerHTML = '<div style="display:flex;gap:12px;height:100%;align-items:center">' + [261.6, 293.7, 329.6, 349.2, 392, 440, 493.9, 523.3].map(function (f, i) { return '<div data-key="' + f + '" style="flex:1;height:' + (100 - i * 6) + '%;border-radius:22px;touch-action:none;background:' + ['#EF6A6A', '#F59B4B', '#F5C93E', '#7CCB5C', '#3FBFA6', '#4C9BE8', '#7F7BE8', '#D77BD0'][i] + '"></div>'; }).join('') + '</div>';
     if (what === 'shapes') { newShapes(); drawShapes(); }
@@ -387,65 +375,72 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   function go(v) {
     if (v !== view) closeSheet();
     view = v; if (v !== 'home') calendarOpen = false; if (v !== 'plan') monthOpen = false;
-    $('home').classList.toggle('on', v === 'home'); $('page').classList.toggle('on', v !== 'home');
+    $('home').classList.toggle('on', v === 'home'); $('page').classList.toggle('on', v !== 'home'); $('page').classList.toggle('asking', v === 'askgreg');
     $('body')._h = null; draw(); stir();
     if (window.__still) return;
-    if (v === 'household') fetchLists(); if (v === 'kids') fetchKid(); if (v === 'entertainment') fetchTv(); if (v === 'plan' || v === 'settings') fetchHome();
+    if (v === 'household' || v === 'kids' || v === 'cookbook') fetchHouse(); if (OPEN[v]) OPEN[v](); if (v === 'entertainment') fetchTv(); if (v === 'plan' || v === 'settings') fetchHome();
   }
+  var OPEN = {}; // what a page fetches when it is opened (more.js adds its own)
   function stir() {
     touched = Date.now();
-    clearTimeout(idle); idle = setTimeout(function () { closeSheet(); calendarOpen = false; go('home'); }, view === 'household' ? 300000 : 150000);
+    clearTimeout(idle); idle = setTimeout(function () { closeSheet(); calendarOpen = false; go('home'); }, /household|cookbook|askgreg|music|tv/.test(view) ? 300000 : 150000);
     if (bridge('resetDim')) Greg.resetDim();
   }
   var toastT = null, undo = null;
   function toast(text, fn) { undo = fn || null; $('toast').innerHTML = '<span>' + esc(text) + '</span>' + (fn ? '<button data-do="undo">Undo</button>' : ''); $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { $('toast').classList.remove('on'); }, 6000); }
-  function change(k, v) { set[k] = v; save('settings', set); draw(); }
+  function change(k, v) { set[k] = v; save('settings', set); draw(); if (k === 'names') changeHome({ settings: { names: v } }).catch(function () {}); }
   function openApp(pkg) { if (bridge('launchApp')) Greg.launchApp(pkg); else toast('Apps open on the wall itself.'); }
   function find(name, id) { return lists[name].filter(function (i) { return i.id === id; })[0]; }
 
   var DO = {
     calendar: function () { calendarOpen = true; draw(); }, closecal: function () { calendarOpen = false; draw(); }, close: closeSheet, month: function () { monthOpen = !monthOpen; draw(); },
-    add: addSheet, extras: extrasSheet, event: function () { eventSheet(); }, eventon: eventSheet, pick: pickSheet, auto: function () { change('auto', !set.auto); }, gregon: function () { change('greg', !set.greg); },
+    add: addSheet, event: function () { eventSheet(); }, eventon: eventSheet, pick: pickSheet, auto: function () { change('auto', !set.auto); }, gregon: function () { change('greg', !set.greg); },
     undo: function () { $('toast').classList.remove('on'); if (undo) undo(); undo = null; },
-    clear: function (name) { var ids = lists[name].filter(function (i) { return i.checked; }).map(function (i) { return i.id; }); if (!ids.length) return; lists[name] = lists[name].filter(function (i) { return !i.checked; }); draw(); patch(name, ids, { bought_at: new Date().toISOString() }); toast(name === 'shopping' ? 'Taken off the list' : 'Cleared', function () { patch(name, ids, { bought_at: null }); }); },
+    clear: function (name) { var ids = lists[name].filter(function (i) { return i.checked; }).map(function (i) { return i.id; }); if (!ids.length) return; lists[name] = lists[name].filter(function (i) { return !i.checked; }); draw(); change1(name, ids, { bought: true }); toast(name === 'shopping' ? 'Taken off the list' : 'Cleared', function () { change1(name, ids, { bought: false }); }); },
     note: function () { sheet(function () { return sheetHead('Leave a note') + '<form data-form="note" style="display:flex;gap:14px"><input class="field" autocomplete="off" maxlength="160" aria-label="The note" placeholder="Bring your insurance card"><button class="pill go" type="submit">Leave it</button></form>'; }); },
-    saveevent: function () { draft.title = $('evtitle').value; changeHome({ add_event: { title: draft.title, who: draft.who, date: draft.date, time: draft.h == null ? null : Wall.two(draft.h) + ':' + Wall.two(draft.m) } }).then(function () { closeSheet(); toast('It is on the wall'); }, function (e) { toast(/fetch|abort|HTTP/i.test(e.message) ? 'That did not save. The wall cannot reach its computer.' : e.message); }); },
+    saveevent: function () { draft.title = $('evtitle').value; changeHome({ add_event: { title: draft.title, who: draft.who, date: draft.date, time: draft.h == null ? null : Wall.two(draft.h) + ':' + Wall.two(draft.m) } }).then(function (r) { closeSheet(); toast(/^wall-g:/.test(r.made.id) ? 'It is on the wall and in Google Calendar' : 'It is on the wall', function () { DO.dropevent(r.made.id); }); }, function (e) { toast(why(e)); }); },
     dropevent: function (id) { changeHome({ remove_event: id }).then(function () { closeSheet(); toast('Removed'); }, function () { toast('That did not save.'); }); },
     wifi: function () { openApp('com.android.settings'); }, recheck: function () { toast('Checking the calendars'); fetchHome().then(function () { toast(online.home ? 'Calendars checked' : 'The wall cannot reach its computer'); }); }, reload: function () { location.reload(); },
     greg: function () { try { if (window.gregWake) window.gregWake(view); } catch (e) {} toast('Go ahead. Greg is listening.'); }
   };
+  var X = {}; // more.js adds its own buttons
   document.addEventListener('click', function (e) {
     stir();
     if (e.target.id === 'sheet') return closeSheet();
-    var t = e.target.closest('[data-go],[data-do],[data-item],[data-step],[data-extra],[data-day],[data-app],[data-play],[data-look-pick],[data-set],[data-quick],[data-ev],[data-note],[data-beast],[data-shape]'); if (!t) return;
+    var t = e.target.closest('[data-go],[data-do],[data-item],[data-step],[data-extra],[data-day],[data-app],[data-play],[data-look-pick],[data-set],[data-quick],[data-ev],[data-note],[data-beast],[data-shape],[data-x]'); if (!t) return;
     var d = t.dataset, a;
-    if (d.go) go(d.go);
+    if (d.x) { a = d.x.split(':'); X[a[0]](a.slice(1).join(':'), t); }
+    else if (d.go) go(d.go);
     else if (d.do) { a = d.do.split(':'); DO[a[0]](a.slice(1).join(':')); }
-    else if (d.item) { a = d.item.split(':'); var it = find(a[0], a[1]); if (it) { it.checked = !it.checked; draw(); patch(a[0], it.id, { checked: it.checked, checked_at: it.checked ? new Date().toISOString() : null }); } }
-    else if (d.step) { if (toggleKid('greg_routine_completions', 'routine_id', kid.done, d.step)) { tone(660, 0, 0.3); tone(880, 0.12, 0.5); } }
-    else if (d.extra) { if (toggleKid('greg_chore_completions', 'chore_id', kid.earned, d.extra)) tone(880, 0, 0.5); }
+    else if (d.item) { a = d.item.split(':'); var it = find(a[0], a[1]); if (it) { it.checked = !it.checked; draw(); change1(a[0], it.id, { checked: it.checked }); } }
+    else if (d.step) { if (toggleKid('step', kid.done, d.step)) { tone(660, 0, 0.3); tone(880, 0.12, 0.5); } }
+    else if (d.extra) { if (toggleKid('job', kid.earned, d.extra)) tone(880, 0, 0.5); }
     else if (d.day && t.tagName === 'BUTTON') daySheet(d.day);
     else if (d.app) openApp(d.app);
     else if (d.play) play(d.play);
     else if (d.lookPick) { set.auto = false; change('look', d.lookPick); }
     else if (d.set) { a = d.set.split('='); change(a[0], a[0] === 'frameAfter' ? +a[1] : a[1]); closeSheet(); }
-    else if (d.quick) { a = d.quick.split(':'); addTo(a[0], a[1]); if (a[0] === 'dinner') closeSheet(); else t.remove(); }
+    else if (d.quick) { a = d.quick.split(':'); addTo(a[0], a[1], a[0] === 'dinner'); if (a[0] === 'dinner') closeSheet(); else t.remove(); }
     else if (d.ev) { a = d.ev.split(':'); draft.title = $('evtitle').value; if (a[0] === 'h') draft.h = a[1] === '' ? null : +a[1]; else if (a[0] === 'm') draft.m = +a[1]; else draft[a[0]] = a[1]; redrawSheet(); }
     else if (d.note) { var n = (home.notes || []).filter(function (x) { return x.id === d.note; })[0]; if (n) sheet(function () { return sheetHead('Note') + '<p style="font-size:38px;font-weight:600;line-height:1.25">' + esc(n.text) + '</p><button class="pill" data-do="dropnote:' + esc(n.id) + '" style="margin-top:24px">Take it down</button>'; }); }
     else if (d.beast) { say(d.beast + '. ' + BEASTS[d.beast][0]); tone(d.beast === 'Cow' ? 130 : d.beast === 'Duck' ? 440 : 330, 0, 0.35); t.style.transform = 'scale(1.06)'; setTimeout(function () { t.style.transform = ''; }, 220); }
-    else if (d.shape) { if (d.shape === want) { [523, 659, 784].forEach(function (f, i) { tone(f, i * 0.1, 0.5); }); say('Yes!'); newShapes(); setTimeout(drawShapes, 900); } else { tone(196, 0, 0.3); } }
+    else if (d.shape) { if (d.shape === want) { [523, 659, 784].forEach(function (f, i) { tone(f, i * 0.1, 0.5); }); say('Yes!'); if (++right % 5 === 0 && WALL.sticker) WALL.sticker(); newShapes(); setTimeout(drawShapes, 900); } else { tone(196, 0, 0.3); } }
   });
+  var FORM = {}; // more.js adds its own
   DO.dropnote = function (id) { changeHome({ remove_note: id }).then(closeSheet, function () { toast('That did not save.'); }); };
   document.addEventListener('submit', function (e) {
-    e.preventDefault(); var name = e.target.getAttribute('data-form'), f = e.target.querySelector('input'), v = f.value.trim(); if (!v) return;
+    e.preventDefault(); var name = e.target.getAttribute('data-form'), f = e.target.querySelector('input'), v = f.value.trim(); if (!v && !FORM[name]) return;
     if (name === 'note') { changeHome({ add_note: { text: v } }).then(function () { closeSheet(); toast('The note is up'); }, function () { toast('That did not save. The wall cannot reach its computer.'); }); return; }
-    addTo(name, v); f.value = ''; if (name === 'dinner') closeSheet(); else toast(v + ' added');
+    if (FORM[name]) return FORM[name](e.target);
+    addTo(name, v); f.value = ''; if (name === 'dinner') closeSheet();
   });
   document.addEventListener('input', function (e) { if (e.target.id === 'bright') { set.bright = +e.target.value; save('settings', set); $('shade').style.opacity = (100 - set.bright) / 100; } });
   document.addEventListener('change', function (e) { if (e.target.id === 'evdate' && e.target.value) { draft.title = $('evtitle').value; draft.date = e.target.value; redrawSheet(); } });
   document.addEventListener('pointerdown', function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-key'); if (k) { tone(+k, 0, 1.1); e.target.style.filter = 'brightness(1.25)'; setTimeout(function () { e.target.style.filter = ''; }, 180); } }, { passive: true });
   // A touch on the frame only wakes the wall; it never presses what is underneath.
-  ['night', 'frame'].forEach(function (id) { $(id).addEventListener('click', function (e) { e.stopPropagation(); wokenUntil = Date.now() + 180000; stir(); draw(); }); });
+  ['night', 'frame'].forEach(function (id) { $(id).addEventListener('click', function (e) { e.stopPropagation(); wokenUntil = Date.now() + 180000; stir();
+    // The first touch of the morning opens the day.
+    var now = T(), key = Wall.dayKey(now); if (now.getHours() >= 5 && now.getHours() < 11 && load('morning', '') !== key) { save('morning', key); go('day'); } else draw(); }); });
 
   // ── For the kiosk app and for Greg ────────────────────────
   window.gregBack = function () { if ($('gregDisplay').classList.contains('open')) window.gregDisplay.close(); else if (sheetFn) closeSheet(); else { calendarOpen = false; go('home'); } };
@@ -454,16 +449,22 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   window.gregOpenView = function (d) {
     var v = { grocery: 'household', calendar: 'plan', media: 'entertainment', spotify: 'entertainment', suggestion: 'home', weather: 'home', commute: 'home' }[d.view] || 'home';
     go(v); wokenUntil = Date.now() + 120000;
-    if (d.view === 'calendar') { fetchAdded(); fetchHome(); } if (d.view === 'grocery') fetchLists();
+    if (d.view === 'calendar') fetchHome(); if (d.view === 'grocery') fetchHouse();
   };
-  window.wallTest = { idle: function (min) { touched = Date.now() - min * 60000; draw(); }, photos: function (list) { shots = list; shot = -1; draw(); }, set: function (o) { if (o.home) home = o.home; if (o.lists) lists = o.lists; if (o.kid) kid = o.kid; if (o.wx) wx = o.wx; if (o.settings) Object.assign(set, o.settings); if (o.tv) tv = o.tv; if (o.greg) greg = o.greg; draw(); }, go: go };
+  if (window.__still) window.__nextPic = nextPic;
+  window.wallTest = { idle: function (min) { touched = Date.now() - min * 60000; draw(); }, photos: function (list) { shots = list; shot = -1; draw(); }, set: function (o) { if (o.home) home = o.home; if (o.lists) lists = o.lists; if (o.kid) kid = o.kid; if (o.wx) wx = o.wx; if (o.settings) Object.assign(set, o.settings); if (o.tv) tv = o.tv; if (o.recipes) recipes = o.recipes; if (o.shows) shows = o.shows; draw(); }, go: go };
+  // What more.js builds on.
+  window.WALL = { $: $, all: all, esc: esc, put: put, ic: ic, dot: dot, load: load, save: save, get: get, ask: ask, act: act, why: why, T: T, set: set, WHO: WHO, PAGES: PAGES, TITLES: TITLES, DO: DO, X: X, FORM: FORM, OPEN: OPEN, PLAY: PLAY, BEASTS: BEASTS, beast: beast,
+    sheet: sheet, sheetHead: sheetHead, redrawSheet: redrawSheet, closeSheet: closeSheet, toast: toast, draw: draw, go: go, addTo: addTo, tone: tone, say: say, bridge: bridge, openApp: openApp, changeHome: changeHome, fetchHouse: fetchHouse,
+    skyLine: skyLine, dayRows: dayRows, events: events, home: function () { return home; }, kid: function () { return kid; }, recipes: function () { return recipes; }, shows: function () { return shows; }, lists: function () { return lists; }, view: function () { return view; } };
 
   put($('gear'), ic('gear', 34)); put($('back'), ic('back') + 'Home');
-  draw(); stir();
+  if (window.__still) draw(); else setTimeout(draw, 0); // more.js is in by then
+  stir();
   if (!window.__still) {
-    fetchHome(); fetchAdded(); fetchWeather(); fetchPhotos(); fetchLists(); fetchKid();
-    setInterval(draw, 5000); setInterval(fetchHome, 120000); setInterval(fetchAdded, 180000); setInterval(fetchWeather, 1200000); setInterval(fetchPhotos, 3600000); setInterval(nextShot, 25000);
-    setInterval(function () { if (view === 'household') fetchLists(); if (view === 'entertainment') fetchTv(); if (bridge('resetDim')) Greg.resetDim(); }, 30000);
-    window.addEventListener('online', function () { fetchHome(); fetchWeather(); fetchPhotos(); });
+    fetchHome().then(function () { if (home.settings && home.settings.names !== set.names) changeHome({ settings: { names: set.names } }).catch(function () {}); }); fetchWeather(); fetchPhotos(); fetchHouse();
+    setInterval(draw, 5000); setInterval(fetchHome, 120000); setInterval(fetchHouse, 300000); setInterval(fetchWeather, 1200000); setInterval(fetchPhotos, 3600000); setInterval(nextShot, 25000);
+    setInterval(function () { if (view === 'household') fetchHouse(); if (view === 'entertainment') fetchTv(); if (bridge('resetDim')) Greg.resetDim(); }, 30000);
+    window.addEventListener('online', function () { fetchHome(); fetchHouse(); fetchWeather(); fetchPhotos(); });
   }
 })();

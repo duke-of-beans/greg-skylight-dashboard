@@ -51,6 +51,29 @@ test('days are this house\'s days', () => {
   assert.equal(W.dayPhrase(now), 'Tuesday afternoon');
   assert.equal(W.dayPhrase(at('2026-12-29T03:10:00-08:00')), 'Tuesday, middle of the night');
 });
+test('photos: this week in other years comes round often', () => {
+  const day = (s) => +at(s + 'T12:00:00-08:00');
+  assert.equal(W.whenTaken(day('2023-12-31'), now), 'This week, 3 years ago');
+  assert.equal(W.whenTaken(day('2025-12-27'), now), 'This week, a year ago');
+  assert.equal(W.whenTaken(day('2026-12-25'), now), 'December 2026', 'this year is not a memory yet');
+  assert.equal(W.whenTaken(day('2025-07-04'), now), 'July 2025');
+  assert.equal(W.whenTaken(day('2025-12-30'), at('2027-01-01T10:00:00-08:00')), 'This week, a year ago', 'across New Year');
+  assert.equal(W.whenTaken(null, now), '');
+  const album = [...Array(20)].map((_, i) => ({ id: i, taken: day(i < 2 ? '2024-12-29' : '2025-06-01') }));
+  const order = W.albumOrder(album, now, () => 0.5);
+  assert.equal(order.length, 20); assert.equal(new Set(order).size, 20);
+  assert.deepEqual([order[0], order[5]].map((p) => p.id < 2), [true, true]);
+});
+test('countdowns', () => {
+  const c = W.countdowns([ev('Dad\'s birthday', '2027-01-03'), bday, kids, ev('Christmas', '2026-12-25'), ev('Dad\'s birthday', '2027-01-03')], now, 45);
+  assert.deepEqual(c.map((x) => [x.title, x.days]), [['Birthday', 0], ["Dad's birthday", 5]]);
+});
+test('cooking times are read from the step, the longer one', () => {
+  assert.equal(W.stepMinutes('Cook on griddle 2-3 min per side'), 3);
+  assert.equal(W.stepMinutes('Simmer 25 to 30 minutes, stirring.'), 30);
+  assert.equal(W.stepMinutes('Bake 1 hour'), 60);
+  assert.equal(W.stepMinutes('Add 2 cups of stock'), 0);
+});
 test('looks', () => {
   const s = { look: 'pine', auto: false, day: 'daylight', night: 'slate' };
   const sun = { rise: '06:58', set: '16:52' };

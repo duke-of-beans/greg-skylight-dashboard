@@ -92,7 +92,41 @@ var Wall = (function () {
   }
   function routineNow(now) { var h = now.getHours(); return h < 12 ? 'morning' : h < 18 ? 'after_school' : 'bedtime'; }
 
-  return { DAYS: DAYS, MONTHS: MONTHS, dayKey: dayKey, addDays: addDays, when: when, clock: clock, clockAp: clockAp, dayPhrase: dayPhrase,
+  // Was this taken around today's date, in an earlier year? Returns how many years ago.
+  function yearsAgo(taken, now) {
+    if (!taken) return 0;
+    var d = new Date(taken), years = now.getFullYear() - d.getFullYear();
+    for (var y = years; y >= years - 1 && y > 0; y--) if (Math.abs(new Date(now.getFullYear() - y, now.getMonth(), now.getDate(), 12) - d) < 3.5 * 24 * HOUR) return y;
+    return 0;
+  }
+  function whenTaken(taken, now) {
+    if (!taken) return '';
+    var y = yearsAgo(taken, now), d = new Date(taken);
+    return y ? 'This week, ' + (y === 1 ? 'a year ago' : y + ' years ago') : MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+  }
+  // Shuffled, with this week in other years coming round about every fifth picture.
+  function albumOrder(photos, now, random) {
+    var rest = photos.slice();
+    for (var i = rest.length - 1; i > 0; i--) { var j = Math.floor(random() * (i + 1)), t = rest[i]; rest[i] = rest[j]; rest[j] = t; }
+    var then = rest.filter(function (p) { return yearsAgo(p.taken, now); }), out = [];
+    rest.filter(function (p) { return !yearsAgo(p.taken, now); }).forEach(function (p, n) { if (n % 4 === 0 && then.length) out.push(then.shift()); out.push(p); });
+    return out.concat(then);
+  }
+  // Days worth counting down to: birthdays and holidays on the calendar.
+  function countdowns(events, now, days) {
+    var from = addDays(now, 0), seen = {};
+    return events.filter(function (e) { return e.allDay && /birthday|anniversary|christmas|thanksgiving|easter|halloween|new year|mother.s day|father.s day|vacation|trip/i.test(e.title); })
+      .map(function (e) { return { event: e, title: e.title, days: Math.round((addDays(when(e.start), 0) - from) / (24 * HOUR)) }; })
+      .filter(function (c) { var k = c.title.toLowerCase(); if (c.days < 0 || c.days > days || seen[k]) return false; return seen[k] = true; })
+      .sort(function (a, b) { return a.days - b.days; });
+  }
+  // "Simmer 25 to 30 minutes" -> 30. The longer time, so nothing is called done early.
+  function stepMinutes(step) {
+    var m = /(\d+)(?:\s*(?:-|–|to)\s*(\d+))?\s*(hours?|hrs?|minutes?|mins?)\b/i.exec(step); if (!m) return 0;
+    return +(m[2] || m[1]) * (/^h/i.test(m[3]) ? 60 : 1);
+  }
+
+  return { yearsAgo: yearsAgo, whenTaken: whenTaken, albumOrder: albumOrder, countdowns: countdowns, stepMinutes: stepMinutes, DAYS: DAYS, MONTHS: MONTHS, dayKey: dayKey, addDays: addDays, when: when, clock: clock, clockAp: clockAp, dayPhrase: dayPhrase,
     monthDay: monthDay, onDay: onDay, eventsOn: eventsOn, isAhead: isAhead, nextEvent: nextEvent, until: until, homeMode: homeMode,
     following: following, label: label, inWindow: inWindow, look: look, routineNow: routineNow, two: two };
 })();
