@@ -85,3 +85,8 @@ test('looks', () => {
   assert.ok(!W.inWindow(now, '23:00', '05:30'));
   assert.ok(!W.inWindow(now, '00:00', '00:00'), 'same start and end means never');
 });
+test('a birthday is everyone\u2019s and shows once', () => {
+  const b = (title, who, more) => ev(title, '2026-12-29', who, more);
+  const got = W.shareBirthdays([b('Ashley\u2019s birthday', 'david'), b("Ashley's Birthday!", 'dad'), b('Ray bday', 'dad'), eye, b('Trash day', 'dad'), ev('Birthday dinner', '2026-12-29T18:00:00-08:00', 'dad')]);
+  assert.deepEqual(got.map((e) => [e.title, e.who]), [['Ashley\u2019s birthday', 'birthday'], ['Ray bday', 'birthday'], ['Eye doctor', 'dad'], ['Trash day', 'dad'], ['Birthday dinner', 'dad']]);
+});

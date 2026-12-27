@@ -294,6 +294,16 @@ var Wall = (function () {
     rest.filter(function (p) { return !yearsAgo(p.taken, now); }).forEach(function (p, n) { if (n % 4 === 0 && then.length) out.push(then.shift()); out.push(p); });
     return out.concat(then);
   }
+  // A birthday is everyone's: it does not say whose calendar it came from, and
+  // the same one on two calendars shows once.
+  function shareBirthdays(events) {
+    var seen = {};
+    return events.map(function (e) { return e.allDay && /birthday|\bb-?day\b/i.test(e.title) ? Object.assign({}, e, { who: 'birthday' }) : e; }).filter(function (e) {
+      if (e.who !== 'birthday') return true;
+      var k = e.start + e.title.toLowerCase().replace(/happy|birthday|\bb-?day\b|['\u2019]s\b|[^a-z0-9]/g, '');
+      return seen[k] ? false : seen[k] = true;
+    });
+  }
   // Days worth counting down to: birthdays and holidays on the calendar.
   function countdowns(events, now, days) {
     var from = addDays(now, 0), seen = {};
@@ -308,7 +318,7 @@ var Wall = (function () {
     return +(m[2] || m[1]) * (/^h/i.test(m[3]) ? 60 : 1);
   }
 
-  return { yearsAgo: yearsAgo, albumOrder: albumOrder, countdowns: countdowns, stepMinutes: stepMinutes, DAYS: DAYS, MONTHS: MONTHS, dayKey: dayKey, addDays: addDays, when: when, clock: clock, clockAp: clockAp, dayPhrase: dayPhrase,
+  return { shareBirthdays: shareBirthdays, yearsAgo: yearsAgo, albumOrder: albumOrder, countdowns: countdowns, stepMinutes: stepMinutes, DAYS: DAYS, MONTHS: MONTHS, dayKey: dayKey, addDays: addDays, when: when, clock: clock, clockAp: clockAp, dayPhrase: dayPhrase,
     monthDay: monthDay, onDay: onDay, eventsOn: eventsOn, isAhead: isAhead, nextEvent: nextEvent, until: until, homeMode: homeMode,
     following: following, label: label, inWindow: inWindow, look: look, routineNow: routineNow, two: two };
 })();
@@ -323,7 +333,7 @@ var CFG = {
 var LOOKS = [['daylight', 'Daylight', '#F4F6F8', '#14181D', '#A9C4DE'], ['slate', 'Slate', '#14181D', '#E6EAF0', '#3F5878'], ['pine', 'Pine', '#131A17', '#E8EEE9', '#5F8F74'], ['charcoal', 'Charcoal', '#161616', '#EDEDED', '#5F656C'], ['walnut', 'Walnut', '#1E1A16', '#F0EBE4', '#A06B50']];
 // Father and son are both named David, so the wall never says just "David".
 var NAMES = { srjr: ['David Sr.', 'David Jr.'], initials: ['David S.', 'David E.'], dad: ['Dad', 'David E.'] };
-var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family' };
+var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family', birthday: '' };
 
 (function () {
   // ── Small helpers ─────────────────────────────────────────
@@ -347,6 +357,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   // Sentinel's own words are written for people; anything else becomes one plain line.
   function why(e) { return /fetch|abort|HTTP|network/i.test(e.message) ? 'That did not save. The wall cannot reach its computer.' : e.message; }
   var P = {
+    cake: '<path d="M4 20v-7h16v7M3 20h18M4 16c2 1.500 3.500 1.500 5.300 0s3.500-1.500 5.400 0 3.300 1.500 5.300 0M8 13v-3M12 13v-3M16 13v-3M8 6.500v.5M12 6.500v.5M16 6.500v.5"/>',
     back: '<path d="m14 6-6 6 6 6"/>', basket: '<path d="M4 10h16l-1.600 9H5.600ZM8 10l3-6M16 10l-3-6"/>', star: '<path d="m12 3 2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8Z"/>',
     cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>', tv: '<rect x="3" y="5" width="18" height="13" rx="2"/><path d="m10 9 4.500 2.500L10 14ZM8 21h8"/>', greg: '<path d="M4 5h16v11H10l-5 4v-4H4Z"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"/>', check: '<path d="m5 12 5 5L20 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -356,7 +367,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     shirt: '<path d="m8 4-5 3 2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0Z"/>', brush: '<path d="M4 20 15 9M14 5l5 5M16 3l5 5-3 3-5-5Z"/>', bowl: '<path d="M3 11h18a9 9 0 0 1-6 8.500H9A9 9 0 0 1 3 11ZM9 7V4M14 7V4"/>', bag: '<rect x="6" y="8" width="12" height="12" rx="3"/><path d="M9 8V6a3 3 0 0 1 6 0v2M9 14h6"/>', book: '<path d="M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1ZM12 6v13"/>', apple: '<path d="M12 8c-3-2-7 0-7 4.500S9 21 12 20c3 1 7-3 7-7.500S15 6 12 8ZM12 8c0-2 1-4 3-5"/>'
   };
   function ic(n, size, style) { return '<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="' + (size ? 'width:' + size + 'px;height:' + size + 'px;' : '') + (style || '') + '">' + P[n] + '</svg>'; }
-  function dot(who) { return '<span class="dot ' + esc(who) + '"></span>'; }
+  function dot(who) { return who === 'birthday' ? ic('cake', 22, 'color:var(--gregtx);margin:0 -4px') : '<span class="dot ' + esc(who) + '"></span>'; }
   function detail(e) { return [e.place, e.note].filter(Boolean).join('. ').replace(/\.\. /g, '. '); }
 
   // ── State ─────────────────────────────────────────────────
@@ -364,7 +375,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   var home = load('home', { events: [], notes: [], calendars: [] }), wx = load('weather', null);
   var lists = load('lists', { shopping: [], house: [], dinner: [] }), kid = load('kid', { day: '', routines: [], done: [], extras: [], earned: [] }), tv = null, recipes = load('recipes', []), shows = load('shows', []);
   var touched = Date.now(), view = 'home', calendarOpen = false, monthOpen = false, idle = null, wokenUntil = 0, online = { home: null };
-  function events() { return home.events || []; }
+  function events() { return Wall.shareBirthdays(home.events || []); }
   function T() { return window.__now ? new Date(window.__now) : new Date(); }
 
   // ── Data ──────────────────────────────────────────────────
