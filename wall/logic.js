@@ -107,6 +107,16 @@ var Wall = (function () {
     rest.filter(function (p) { return !yearsAgo(p.taken, now); }).forEach(function (p, n) { if (n % 4 === 0 && then.length) out.push(then.shift()); out.push(p); });
     return out.concat(then);
   }
+  // A birthday is everyone's: it does not say whose calendar it came from, and
+  // the same one on two calendars shows once.
+  function shareBirthdays(events) {
+    var seen = {};
+    return events.map(function (e) { return e.allDay && /birthday|\bb-?day\b/i.test(e.title) ? Object.assign({}, e, { who: 'birthday' }) : e; }).filter(function (e) {
+      if (e.who !== 'birthday') return true;
+      var k = e.start + e.title.toLowerCase().replace(/happy|birthday|\bb-?day\b|['\u2019]s\b|[^a-z0-9]/g, '');
+      return seen[k] ? false : seen[k] = true;
+    });
+  }
   // Days worth counting down to: birthdays and holidays on the calendar.
   function countdowns(events, now, days) {
     var from = addDays(now, 0), seen = {};
@@ -121,7 +131,7 @@ var Wall = (function () {
     return +(m[2] || m[1]) * (/^h/i.test(m[3]) ? 60 : 1);
   }
 
-  return { yearsAgo: yearsAgo, albumOrder: albumOrder, countdowns: countdowns, stepMinutes: stepMinutes, DAYS: DAYS, MONTHS: MONTHS, dayKey: dayKey, addDays: addDays, when: when, clock: clock, clockAp: clockAp, dayPhrase: dayPhrase,
+  return { shareBirthdays: shareBirthdays, yearsAgo: yearsAgo, albumOrder: albumOrder, countdowns: countdowns, stepMinutes: stepMinutes, DAYS: DAYS, MONTHS: MONTHS, dayKey: dayKey, addDays: addDays, when: when, clock: clock, clockAp: clockAp, dayPhrase: dayPhrase,
     monthDay: monthDay, onDay: onDay, eventsOn: eventsOn, isAhead: isAhead, nextEvent: nextEvent, until: until, homeMode: homeMode,
     following: following, label: label, inWindow: inWindow, look: look, routineNow: routineNow, two: two };
 })();
