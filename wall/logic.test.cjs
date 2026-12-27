@@ -1,0 +1,64 @@
+process.env.TZ = 'America/Los_Angeles';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const W = require('./logic.js');
+const at = (s) => new Date(s);
+const ev = (title, start, who = 'david', more = {}) => ({ id: title, title, start, end: start, allDay: start.length === 10, who, ...more });
+const now = at('2026-12-29T14:10:00-08:00');
+const eye = ev('Eye doctor', '2026-12-29T15:00:00-08:00', 'dad');
+const kids = ev('Kids arrive', '2026-12-29T17:30:00-08:00', 'kids');
+const bday = ev('Birthday', '2026-12-29', 'david', { end: '2026-12-30' });
+const release = ev('Release number', '2026-12-30T09:00:00-08:00');
+
+test('home shows the big next event, and the list within the hour or on tap', () => {
+  assert.equal(W.homeMode([kids], now, false), 'next');
+  assert.equal(W.homeMode([kids], now, true), 'list');
+  assert.equal(W.homeMode([eye, kids], now, false), 'list');
+  assert.equal(W.homeMode([eye], at('2026-12-29T14:00:00-08:00'), false), 'list');
+  assert.equal(W.homeMode([eye], at('2026-12-29T13:59:00-08:00'), false), 'next');
+  assert.equal(W.homeMode([], now, false), 'next');
+});
+test('next event', () => {
+  assert.equal(W.nextEvent([kids, eye], now).title, 'Eye doctor');
+  assert.equal(W.nextEvent([eye], at('2026-12-29T15:09:00-08:00')).title, 'Eye doctor');
+  assert.equal(W.nextEvent([eye], at('2026-12-29T15:11:00-08:00')), null);
+  assert.equal(W.nextEvent([bday], now), null);
+  const call = ev('Call', '2026-12-29T14:45:00-08:00');
+  assert.equal(W.nextEvent([call, eye], now).title, 'Eye doctor', 'Dad first when close');
+  assert.equal(W.nextEvent([ev('Call', '2026-12-29T14:20:00-08:00'), eye], now).title, 'Call');
+  assert.equal(W.nextEvent([ev('Far', '2027-01-20T09:00:00-08:00')], now), null);
+});
+test('how long until', () => {
+  assert.equal(W.until(eye, now), 'in 50 minutes');
+  assert.equal(W.until(kids, now), 'in 3 and a half hours');
+  assert.equal(W.until(eye, at('2026-12-29T14:00:00-08:00')), 'in an hour');
+  assert.equal(W.until(eye, at('2026-12-29T14:59:00-08:00')), 'in 1 minute');
+  assert.equal(W.until(eye, at('2026-12-29T15:03:00-08:00')), 'now');
+  assert.equal(W.until(release, now), 'tomorrow');
+});
+test('what follows', () => {
+  const f = W.following([release, bday, kids, eye], now, eye, 3);
+  assert.deepEqual(f.map((x) => W.label(x.event, x.day, now)), ['All day', '5:30 PM', 'Tomorrow, 9:00 AM']);
+  const trip = ev('Trip', '2026-12-29', 'david', { end: '2027-01-02' });
+  assert.equal(W.following([trip], now, null, 3).length, 1, 'a long event is listed once');
+});
+test('days are this house\'s days', () => {
+  const late = at('2026-12-29T23:30:00-08:00');
+  assert.equal(W.dayKey(late), '2026-12-29');
+  assert.equal(W.eventsOn([bday], late).length, 1);
+  assert.equal(W.eventsOn([bday], at('2026-12-30T08:00:00-08:00')).length, 0);
+  assert.equal(W.dayKey(W.addDays(at('2026-11-01T00:30:00-07:00'), 1)), '2026-11-02', 'clock change');
+  assert.equal(W.dayPhrase(now), 'Tuesday afternoon');
+  assert.equal(W.dayPhrase(at('2026-12-29T03:10:00-08:00')), 'Tuesday, middle of the night');
+});
+test('looks', () => {
+  const s = { look: 'pine', auto: false, day: 'daylight', night: 'slate' };
+  const sun = { rise: '06:58', set: '16:52' };
+  assert.equal(W.look(s, now, sun), 'pine');
+  assert.equal(W.look({ ...s, auto: true }, now, sun), 'daylight');
+  assert.equal(W.look({ ...s, auto: true }, at('2026-12-29T17:00:00-08:00'), sun), 'slate');
+  assert.equal(W.look({ ...s, auto: true }, at('2026-12-29T03:00:00-08:00'), null), 'slate');
+  assert.ok(W.inWindow(at('2026-12-29T00:30:00-08:00'), '23:00', '05:30'));
+  assert.ok(!W.inWindow(now, '23:00', '05:30'));
+  assert.ok(!W.inWindow(now, '00:00', '00:00'), 'same start and end means never');
+});

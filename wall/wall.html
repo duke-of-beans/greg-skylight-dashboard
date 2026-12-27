@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1280, user-scalable=no">
+<title>Kitchen wall</title>
+<!-- Built from wall/ by scripts/build-wall.mjs. Edit there, not here. -->
+<style>/*CSS*/</style>
+</head>
+<body data-look="daylight">
+<div class="view on" id="home">
+  <div id="photo"><svg aria-hidden="true" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice"><rect width="1280" height="720" style="fill:var(--s1)"/><rect width="1280" height="190" style="fill:var(--s2)"/><circle cx="930" cy="190" r="52" style="fill:var(--s3)"/><path d="M0 270C200 180 380 240 560 195C760 145 960 240 1280 180V720H0Z" style="fill:var(--s4)"/><path d="M0 350C240 270 460 330 700 280C920 235 1080 300 1280 275V720H0Z" style="fill:var(--s5)"/><path d="M0 430C300 350 560 420 820 375C1000 345 1120 380 1280 365V720H0Z" style="fill:var(--s6)"/></svg><div class="shot"></div><div class="shot"></div></div>
+  <div class="part next-part veil top"></div><div class="veil low"></div>
+  <div class="part next-part head"><div class="big-clock" data-clock></div><div style="font-size:30px;font-weight:600"><div data-dayname></div><div data-date style="font-weight:400;font-size:26px"></div></div><div data-weather style="margin-left:auto;display:flex;align-items:center;gap:12px;font-size:32px;font-weight:500"></div></div>
+  <button class="part next-part headline" id="headline" data-do="calendar"></button>
+  <div class="part next-part coming" id="coming"></div>
+  <div class="part list-part side"><div><div class="big-clock" data-clock style="font-size:124px"></div><div data-dayname style="font-size:38px;font-weight:600;line-height:1.15;margin-top:6px"></div><div style="display:flex;align-items:center;gap:14px;font-size:26px;color:var(--tx2);margin-top:6px"><span data-date></span><span data-weather style="display:flex;align-items:center;gap:8px"></span></div></div></div>
+  <div class="part list-part today" id="today"></div>
+  <button id="gear" aria-label="Settings" data-go="settings"></button>
+  <nav aria-label="Sections" id="nav"></nav>
+</div>
+<div class="view page" id="page"><div class="bar"><button class="pill" data-go="home" id="back"></button><h1 id="title"></h1><div class="now" id="barnow"></div></div><div id="body"></div></div>
+<div id="sheet"><div class="inner" role="dialog" aria-modal="true" id="sheetin"></div></div>
+<div id="toast" role="status"></div>
+<div class="greg-display" id="gregDisplay"><button class="greg-display-dismiss" id="gregDisplayDismiss" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="greg-display-head"><div class="greg-display-title" id="gregDisplayTitle"></div><div class="greg-display-timer" id="gregDisplayTimer"></div></div><div class="greg-display-body" id="gregDisplayBody"></div></div>
+<div class="greg-action" id="gregAction"></div>
+<div id="night"><b data-clock></b><span data-dayname></span></div>
+<div id="shade"></div>
+<script>/*LOGIC*/</script>
+<script>/*WALL*/</script>
+<script>/*DISPLAY*/</script>
+</body>
+</html>
