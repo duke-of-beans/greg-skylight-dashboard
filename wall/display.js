@@ -27,7 +27,7 @@
     setTimeout(connectWs, reconnectDelay);
     reconnectDelay = Math.min(reconnectDelay * 1.6, 30000);
   }
-  if (!window.__still) connectWs();
+  if (!window.__still && !window.ROOM) connectWs();
 
   // The Greg button: tells CORTEX someone at the wall wants him, and where they are.
   window.gregWake = function(where){ if (ws && ws.readyState === 1) ws.send(JSON.stringify({type:'wake', context:{source:'skylight-ask', card:where, time:new Date().toISOString()}})); };

@@ -16,6 +16,9 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   function put(el, html) { if (el && el._h !== html) { el._h = html; el.innerHTML = html; } }
   function load(k, d) { try { var v = JSON.parse(localStorage.getItem('wall.' + k)); return v == null ? d : v; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem('wall.' + k, JSON.stringify(v)); } catch (e) {} }
+  // ?room is a second screen in someone's bedroom: the same wall, but black at night, silent,
+  // and it stays asleep when somebody talks to Greg in the kitchen.
+  var ROOM = window.ROOM = /[?&]room\b/.test(location.search);
   function bridge(name) { return typeof Greg !== 'undefined' && Greg && typeof Greg[name] === 'function'; }
   function get(url, ms, opts) {
     var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms || 12000);
@@ -44,7 +47,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   function detail(e) { return [e.place, e.note].filter(Boolean).join('. ').replace(/\.\. /g, '. '); }
 
   // ── State ─────────────────────────────────────────────────
-  var set = Object.assign({ look: 'daylight', auto: false, day: 'daylight', night: 'slate', bright: 100, offFrom: '00:00', offTo: '05:30', overnight: 'photos', frameAfter: 3, names: 'srjr', greg: false, sentinel: 'https://192.168.1.207:9443' }, load('settings', {}));
+  var set = Object.assign({ look: 'daylight', auto: false, day: 'daylight', night: 'slate', bright: 100, offFrom: '00:00', offTo: '05:30', overnight: ROOM ? 'black' : 'photos', frameAfter: 3, names: 'srjr', greg: false, sentinel: 'https://192.168.1.207:9443' }, load('settings', {}));
   var home = load('home', { events: [], notes: [], calendars: [] }), wx = load('weather', null);
   var lists = load('lists', { shopping: [], house: [], dinner: [] }), kid = load('kid', { day: '', routines: [], done: [], extras: [], earned: [] }), tv = null, recipes = load('recipes', []), shows = load('shows', []);
   var touched = Date.now(), view = 'home', calendarOpen = false, monthOpen = false, idle = null, wokenUntil = 0, online = { home: null };
@@ -166,7 +169,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     // Left alone, the wall is only photos, day and night: no clock, no words. Anything within the hour
     // keeps the day's list up instead, so an appointment is never behind a photo.
     var late = Wall.inWindow(now, set.offFrom, set.offTo) && Date.now() > wokenUntil, dark = late && (set.overnight === 'clock' || set.overnight === 'black');
-    $('night').classList.toggle('on', dark); $('night').classList.toggle('blank', set.overnight === 'black');
+    $('night').classList.toggle('on', dark); $('night').classList.toggle('blank', set.overnight === 'black'); if (bridge('screenLight')) Greg.screenLight(dark ? 1 : late ? 10 : 100);
     if (window.gregDisplay.leftOpen && window.gregDisplay.leftOpen(touched)) window.gregDisplay.close();
     var left = view === 'home' && !calendarOpen && !sheetFn && !$('gregDisplay').classList.contains('open') && set.frameAfter > 0 && Date.now() - touched > set.frameAfter * 60000;
     showFrame(!dark && left && Wall.homeMode(events(), now, false) !== 'list', late);
@@ -467,8 +470,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   if (window.__still) draw(); else setTimeout(draw, 0); // more.js is in by then
   stir();
   if (!window.__still) {
-    fetchHome().then(function () { if (home.settings && home.settings.names !== set.names) changeHome({ settings: { names: set.names } }).catch(function () {}); }); fetchWeather(); fetchPhotos(); fetchHouse();
-    listen(); setInterval(draw, 5000); setInterval(fetchHome, 120000); setInterval(fetchHouse, 300000); setInterval(fetchWeather, 1200000); setInterval(fetchPhotos, 3600000); setInterval(nextShot, 25000);
+    fetchHome().then(function () { if (home.settings && ROOM) { set.names = home.settings.names || set.names; draw(); } else if (home.settings && home.settings.names !== set.names) changeHome({ settings: { names: set.names } }).catch(function () {}); }); fetchWeather(); fetchPhotos(); fetchHouse();
+    if (!ROOM) listen(); setInterval(draw, 5000); setInterval(fetchHome, 120000); setInterval(fetchHouse, 300000); setInterval(fetchWeather, 1200000); setInterval(fetchPhotos, 3600000); setInterval(nextShot, 25000);
     setInterval(function () { if (view === 'household') fetchHouse(); if (view === 'entertainment') fetchTv(); if (bridge('resetDim')) Greg.resetDim(); }, 30000);
     window.addEventListener('online', function () { fetchHome(); fetchHouse(); fetchWeather(); fetchPhotos(); });
   }

@@ -38,7 +38,7 @@ h1,h2,p{margin:0}
 #photo .shot.on{opacity:1}
 .veil{position:absolute;left:0;right:0;pointer-events:none;transition:opacity .5s}
 /* Faces are never behind words: the photo has its own side and only its edge fades. */
-#home #photo{left:470px;height:478px;bottom:auto}#home.list #photo{left:0;right:auto;width:560px;height:624px}
+#home #photo{left:470px;height:478px;bottom:auto}#home.list #photo{left:0;right:auto;width:560px;height:calc(100% - 96px)}
 #home .veil.top{left:470px;top:0;height:478px;background:linear-gradient(to right,var(--bg) 0,rgba(var(--bgr),.9) 16%,rgba(var(--bgr),0) 38%),linear-gradient(to top,var(--bg) 0,rgba(var(--bgr),0) 20%)}
 #home .veil.low{display:none}
 #home .part{transition:opacity .45s}
@@ -59,10 +59,10 @@ h1,h2,p{margin:0}
 .clip2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .clip3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .clip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.list-part.side{position:absolute;left:0;top:0;width:560px;height:624px;display:flex;align-items:flex-end}
+.list-part.side{position:absolute;left:0;top:0;width:560px;height:calc(100% - 96px);display:flex;align-items:flex-end}
 .list-part.side::before{content:"";position:absolute;inset:300px 0 0;background:linear-gradient(to top,rgba(var(--bgr),.97) 74%,rgba(var(--bgr),0))}
 .list-part.side>div{position:relative;padding:0 24px 14px 44px}
-.list-part.today{position:absolute;left:560px;top:0;right:0;height:624px;background:var(--bg);padding:26px 96px 0 40px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.list-part.today{position:absolute;left:560px;top:0;right:0;height:calc(100% - 96px);background:var(--bg);padding:26px 96px 0 40px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
 .lrow{display:flex;align-items:center;gap:16px;font-size:26px;width:100%;padding:9px 0;border-bottom:1px solid var(--line)}
 .lrow .tm{width:122px;flex:none;color:var(--tx2);font-size:23px}
 .lrow .who{margin-left:auto;font-size:21px;flex:none}
@@ -184,6 +184,42 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;heigh
 <div id="kitchentimers"></div>
 <div id="night"><b data-clock></b><span data-dayname></span></div>
 <div id="shade"></div>
+<script>
+// The wall also runs on a 2014 Fire HD 7, whose browser is Chrome 59. That one has no
+// `gap` (grid calls it grid-gap, flex has none), no `inset` and no AbortController.
+// Everything here is skipped on a browser that has them.
+(function () {
+  if (!window.AbortController) window.AbortController = function () { this.signal = undefined; this.abort = function () {}; };
+  if (window.CSS && CSS.supports('gap', '1px') && CSS.supports('inset', '0') && !window.__old) return;
+  function sides(v) { v = v.trim().split(/\s+/); return 'top:' + v[0] + ';right:' + (v[1] || v[0]) + ';bottom:' + (v[2] || v[0]) + ';left:' + (v[3] || v[1] || v[0]); }
+  function older(css) { return css.replace(/(^|[;{\s])gap:/g, '$1grid-gap:').replace(/(^|[;{\s])inset:([^;}]+)/g, function (m, a, v) { return a + sides(v); }); }
+  var sheet = document.querySelector('style'); sheet.textContent = older(sheet.textContent);
+  // Flex children get the space as a margin after each one but the last. After, not
+  // before, so a child that pushes itself to the far side with `auto` still does.
+  function space(box) {
+    var s = getComputedStyle(box), gap = parseFloat(s.gridColumnGap) || 0;
+    if (!/flex$/.test(s.display) || !gap) return;
+    var row = s.flexDirection.indexOf('row') === 0, wraps = s.flexWrap !== 'nowrap';
+    var kids = [].filter.call(box.childNodes, function (n) { return n.nodeType === 1 ? !/absolute|fixed/.test(getComputedStyle(n).position) : n.nodeType === 3 && n.nodeValue.trim(); });
+    kids.forEach(function (c, i) {
+      if (c.nodeType !== 1 || c.__gap || (i === kids.length - 1 && !wraps)) return;
+      var cs = getComputedStyle(c); c.__gap = true;
+      if (row) c.style.marginRight = (parseFloat(cs.marginRight) || 0) + gap + 'px';
+      if (!row || wraps) c.style.marginBottom = (parseFloat(cs.marginBottom) || 0) + (parseFloat(s.gridRowGap) || gap) + 'px';
+    });
+  }
+  function mend(root) {
+    if (root.nodeType !== 1) return;
+    var all = [root].concat([].slice.call(root.querySelectorAll('*')));
+    all.forEach(function (e) { var css = e.getAttribute('style'); if (css && /(^|;)\s*(gap|inset):/.test(css)) e.setAttribute('style', older(css)); });
+    all.forEach(space);
+  }
+  mend(document.body);
+  new MutationObserver(function (list) {
+    var seen = []; list.forEach(function (m) { if (m.addedNodes.length && seen.indexOf(m.target) < 0) { seen.push(m.target); m.target.nodeType === 1 && mend(m.target); } });
+  }).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 <script>
 // Wall logic with no screen in it: dates, what comes next, which look, which home.
 // Plain functions, tested in wall/logic.test.mjs. Runs in the tablet's WebView 95.
@@ -343,6 +379,9 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   function put(el, html) { if (el && el._h !== html) { el._h = html; el.innerHTML = html; } }
   function load(k, d) { try { var v = JSON.parse(localStorage.getItem('wall.' + k)); return v == null ? d : v; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem('wall.' + k, JSON.stringify(v)); } catch (e) {} }
+  // ?room is a second screen in someone's bedroom: the same wall, but black at night, silent,
+  // and it stays asleep when somebody talks to Greg in the kitchen.
+  var ROOM = window.ROOM = /[?&]room\b/.test(location.search);
   function bridge(name) { return typeof Greg !== 'undefined' && Greg && typeof Greg[name] === 'function'; }
   function get(url, ms, opts) {
     var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms || 12000);
@@ -371,7 +410,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   function detail(e) { return [e.place, e.note].filter(Boolean).join('. ').replace(/\.\. /g, '. '); }
 
   // ── State ─────────────────────────────────────────────────
-  var set = Object.assign({ look: 'daylight', auto: false, day: 'daylight', night: 'slate', bright: 100, offFrom: '00:00', offTo: '05:30', overnight: 'photos', frameAfter: 3, names: 'srjr', greg: false, sentinel: 'https://192.168.1.207:9443' }, load('settings', {}));
+  var set = Object.assign({ look: 'daylight', auto: false, day: 'daylight', night: 'slate', bright: 100, offFrom: '00:00', offTo: '05:30', overnight: ROOM ? 'black' : 'photos', frameAfter: 3, names: 'srjr', greg: false, sentinel: 'https://192.168.1.207:9443' }, load('settings', {}));
   var home = load('home', { events: [], notes: [], calendars: [] }), wx = load('weather', null);
   var lists = load('lists', { shopping: [], house: [], dinner: [] }), kid = load('kid', { day: '', routines: [], done: [], extras: [], earned: [] }), tv = null, recipes = load('recipes', []), shows = load('shows', []);
   var touched = Date.now(), view = 'home', calendarOpen = false, monthOpen = false, idle = null, wokenUntil = 0, online = { home: null };
@@ -493,7 +532,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     // Left alone, the wall is only photos, day and night: no clock, no words. Anything within the hour
     // keeps the day's list up instead, so an appointment is never behind a photo.
     var late = Wall.inWindow(now, set.offFrom, set.offTo) && Date.now() > wokenUntil, dark = late && (set.overnight === 'clock' || set.overnight === 'black');
-    $('night').classList.toggle('on', dark); $('night').classList.toggle('blank', set.overnight === 'black');
+    $('night').classList.toggle('on', dark); $('night').classList.toggle('blank', set.overnight === 'black'); if (bridge('screenLight')) Greg.screenLight(dark ? 1 : late ? 10 : 100);
     if (window.gregDisplay.leftOpen && window.gregDisplay.leftOpen(touched)) window.gregDisplay.close();
     var left = view === 'home' && !calendarOpen && !sheetFn && !$('gregDisplay').classList.contains('open') && set.frameAfter > 0 && Date.now() - touched > set.frameAfter * 60000;
     showFrame(!dark && left && Wall.homeMode(events(), now, false) !== 'list', late);
@@ -794,8 +833,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   if (window.__still) draw(); else setTimeout(draw, 0); // more.js is in by then
   stir();
   if (!window.__still) {
-    fetchHome().then(function () { if (home.settings && home.settings.names !== set.names) changeHome({ settings: { names: set.names } }).catch(function () {}); }); fetchWeather(); fetchPhotos(); fetchHouse();
-    listen(); setInterval(draw, 5000); setInterval(fetchHome, 120000); setInterval(fetchHouse, 300000); setInterval(fetchWeather, 1200000); setInterval(fetchPhotos, 3600000); setInterval(nextShot, 25000);
+    fetchHome().then(function () { if (home.settings && ROOM) { set.names = home.settings.names || set.names; draw(); } else if (home.settings && home.settings.names !== set.names) changeHome({ settings: { names: set.names } }).catch(function () {}); }); fetchWeather(); fetchPhotos(); fetchHouse();
+    if (!ROOM) listen(); setInterval(draw, 5000); setInterval(fetchHome, 120000); setInterval(fetchHouse, 300000); setInterval(fetchWeather, 1200000); setInterval(fetchPhotos, 3600000); setInterval(nextShot, 25000);
     setInterval(function () { if (view === 'household') fetchHouse(); if (view === 'entertainment') fetchTv(); if (bridge('resetDim')) Greg.resetDim(); }, 30000);
     window.addEventListener('online', function () { fetchHome(); fetchHouse(); fetchWeather(); fetchPhotos(); });
   }
@@ -1061,7 +1100,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     setTimeout(connectWs, reconnectDelay);
     reconnectDelay = Math.min(reconnectDelay * 1.6, 30000);
   }
-  if (!window.__still) connectWs();
+  if (!window.__still && !window.ROOM) connectWs();
 
   // The Greg button: tells CORTEX someone at the wall wants him, and where they are.
   window.gregWake = function(where){ if (ws && ws.readyState === 1) ws.send(JSON.stringify({type:'wake', context:{source:'skylight-ask', card:where, time:new Date().toISOString()}})); };
