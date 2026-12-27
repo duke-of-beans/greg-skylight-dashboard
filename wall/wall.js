@@ -167,7 +167,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     // keeps the day's list up instead, so an appointment is never behind a photo.
     var late = Wall.inWindow(now, set.offFrom, set.offTo) && Date.now() > wokenUntil, dark = late && (set.overnight === 'clock' || set.overnight === 'black');
     $('night').classList.toggle('on', dark); $('night').classList.toggle('blank', set.overnight === 'black');
-    if (window.gregDisplay && window.gregDisplay.leftOpen(touched)) window.gregDisplay.close();
+    if (window.gregDisplay.leftOpen && window.gregDisplay.leftOpen(touched)) window.gregDisplay.close();
     var left = view === 'home' && !calendarOpen && !sheetFn && !$('gregDisplay').classList.contains('open') && set.frameAfter > 0 && Date.now() - touched > set.frameAfter * 60000;
     showFrame(!dark && left && Wall.homeMode(events(), now, false) !== 'list', late);
   }
