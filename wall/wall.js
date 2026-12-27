@@ -129,6 +129,10 @@ var WHO = { dad: 'Dad', david: 'David', kids: 'Kids', family: 'Family' };
     var now = T();
     all('[data-clock]').forEach(function (e) { put(e, Wall.clock(now)); });
     all('[data-dayname]').forEach(function (e) { put(e, Wall.dayPhrase(now)); });
+    // Before dawn "middle of the night" is the headline, and the day moves down a line.
+    var small = now.getHours() < 5;
+    all('[data-headname]').forEach(function (e) { put(e, small ? 'Middle of the night' : Wall.dayPhrase(now)); });
+    all('[data-headdate]').forEach(function (e) { put(e, (small ? Wall.DAYS[now.getDay()] + ', ' : '') + Wall.monthDay(now)); });
     all('[data-date]').forEach(function (e) { put(e, Wall.monthDay(now)); });
     var fresh = wx && Date.now() - wx.at < 3 * 3600000;
     all('[data-weather]').forEach(function (e) { put(e, fresh ? ic(wx.icon === 'sun' && !Wall.inWindow(now, wx.rise, wx.set) ? 'moon' : wx.icon) + wx.t + '°' : ''); });
@@ -147,7 +151,7 @@ var WHO = { dad: 'Dad', david: 'David', kids: 'Kids', family: 'Family' };
     if (next) {
       var start = Wall.when(next.start), lead = sameDay ? 'Next for ' + WHO[next.who] + ', ' + Wall.until(next, now) : 'Nothing more today. Tomorrow for ' + WHO[next.who];
       if (next.who === 'family') lead = sameDay ? 'Next, ' + Wall.until(next, now) : 'Nothing more today. Tomorrow';
-      h = '<span class="' + next.who + 'c" style="font-size:30px;font-weight:600">' + lead + '</span><span class="t' + (next.title.length > 34 ? ' long' : next.title.length > 13 ? ' mid' : '') + '">' + esc(next.title) + '</span><span class="d">' + ic('cal', 34) + '<span class="clip3">' + Wall.clockAp(start) + (detail(next) ? '. ' + esc(detail(next)) : '') + '</span></span>';
+      h = '<span class="' + next.who + 'c" style="font-size:30px;font-weight:600">' + lead + '</span><span class="t' + (next.title.length > 34 ? ' long' : next.title.length > 13 ? ' mid' : '') + '">' + esc(next.title) + '</span><span class="d">' + ic('cal', 34) + '<span class="clip2">' + Wall.clockAp(start) + (detail(next) ? '. ' + esc(detail(next)) : '') + '</span></span>';
     } else {
       h = '<span style="font-size:30px;font-weight:600;color:var(--tx2)">' + (now.getHours() >= 17 ? 'This evening' : 'Today') + '</span><span class="t">Nothing scheduled</span><span class="d">' + ic('check', 34) + 'The day is open.</span>';
       if (online.home === false && !(home.events || []).length) h = '<span style="font-size:30px;font-weight:600;color:var(--tx2)">Calendar</span><span class="t long">Waiting for the calendar</span><span class="d">' + ic('wifi', 34) + 'It will appear here by itself.</span>';

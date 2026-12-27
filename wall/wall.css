@@ -39,6 +39,7 @@ h1,h2,p{margin:0}
 .next-part.head{position:absolute;left:44px;right:104px;top:20px;display:flex;align-items:center;gap:28px}
 .big-clock{font-size:92px;font-weight:600;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .headline{position:absolute;left:44px;width:660px;top:168px;height:292px;justify-content:center;display:flex;flex-direction:column;gap:8px;text-align:left}
+.headline>*{flex:none}
 .headline .t{font-weight:600;line-height:1.09;letter-spacing:-.035em;font-size:92px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:.09em;margin-bottom:-.05em;max-width:650px}
 .headline .t.mid{font-size:68px}.headline .t.long{font-size:54px}
 .headline .d{display:flex;align-items:flex-start;gap:14px;font-size:30px;line-height:1.25;max-width:650px}
@@ -64,7 +65,7 @@ nav{position:absolute;left:44px;right:44px;bottom:16px;display:flex;gap:14px}
 nav .pill{flex:1;padding:0 12px}nav .greg{flex:none;padding:0 28px;border-color:var(--greg);background:var(--gregbg)}
 /* pages */
 .bar{position:absolute;left:44px;right:44px;top:24px;height:64px;display:flex;align-items:center;gap:22px}
-.bar .pill{height:60px;padding:0 28px 0 18px}.bar h1{font-size:40px;font-weight:600;letter-spacing:-.02em}
+.bar .pill{height:60px;padding:0 28px 0 18px}.bar h1{white-space:nowrap;flex:none;font-size:40px;font-weight:600;letter-spacing:-.02em}
 .bar .now{margin-left:auto;display:flex;align-items:center;gap:12px;min-width:0}
 h2{font-size:26px;font-weight:600;line-height:1.3}
 .row{width:100%;display:flex;align-items:center;gap:18px;min-height:60px;border-bottom:1px solid var(--line);font-size:27px}
