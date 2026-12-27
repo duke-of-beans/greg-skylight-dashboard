@@ -45,7 +45,7 @@ h1,h2,p{margin:0}
 .headline .d{display:flex;align-items:flex-start;gap:14px;font-size:30px;line-height:1.25;max-width:650px}
 #home .wx{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:32px;font-weight:500}
 #home .wx:not(:empty),#gear{background:rgba(var(--bgr),.82);border-radius:100px}
-#home .wx:not(:empty){height:60px;padding:0 24px 0 18px}
+#home .wx:active{transform:scale(.97)}#home .wx:not(:empty){height:60px;padding:0 24px 0 18px}
 .coming{position:absolute;left:44px;right:44px;top:490px;display:flex;gap:22px}
 .coming>button{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;border-left:1px solid var(--line);padding-left:20px}
 .clip2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -109,6 +109,23 @@ h2{font-size:26px;font-weight:600;line-height:1.3}
 #frame .cap b{font-size:104px;font-weight:600;line-height:.9;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 #frame .cap span{font-size:32px;font-weight:600}#frame .cap p{font-size:28px;display:flex;align-items:center;gap:12px;min-height:36px}
 #frame.dim .pic{filter:brightness(.5)}
+#frame .cap>div{min-width:0;white-space:nowrap}#frame #framewhen{margin-left:auto;white-space:nowrap;font-size:24px;font-weight:500;color:rgba(255,255,255,.88)}
+#frame.carded .row{right:600px}#frame.carded .cap{right:600px}#frame.carded .cap p,#frame.carded #framewhen{display:none}
+#framecard{position:absolute;right:0;top:0;bottom:0;width:600px;padding:56px 44px 40px;background:rgba(11,13,16,.86);transform:translateX(100%);transition:transform .8s ease;overflow:hidden}
+#framecard.on{transform:none}#framecard h2{font-size:40px}#framecard p{display:flex;align-items:center;gap:14px;font-size:28px;margin:8px 0 14px}
+#framecard .lrow{font-size:28px;padding:15px 0;border-color:rgba(255,255,255,.22)}#framecard .lrow .tm{color:inherit;font-size:24px}#framecard .who{font-size:20px}
+#askbar{position:absolute;left:44px;right:44px;bottom:24px;display:none;gap:14px}.asking #askbar{display:flex}.asking #body>section{bottom:112px!important}
+.roomy .lrow{font-size:30px;padding:15px 0}.roomy .lrow .tm{width:140px;font-size:26px}
+/* things on the stove, whatever page is up */
+#kitchentimers{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:58;display:flex;gap:12px}
+#kitchentimers button{height:60px;padding:0 24px;border-radius:100px;background:var(--tx);color:var(--bg);font-weight:600;font-size:26px;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:12px;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+#kitchentimers button.done{background:#FB923C;color:#14181D}
+.big-step{font-size:52px;font-weight:600;line-height:1.22;letter-spacing:-.015em}
+.pad{display:grid;grid-template-columns:repeat(3,96px);grid-auto-rows:96px;gap:12px}.pad button,.round{border-radius:50%;border:1px solid var(--line);background:var(--bg2);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:24px}
+.pad button:active,.round:active{transform:scale(.95)}
+.said{max-width:76%;padding:14px 22px;border-radius:22px;font-size:28px;line-height:1.3;background:var(--el);border:1px solid var(--line);align-self:flex-start}.said.me{align-self:flex-end;background:var(--kidsbg);border-color:transparent}
+.scene{position:relative;height:430px;border-radius:24px;overflow:hidden}.scene>svg,.scene>button{position:absolute}
+@keyframes hop{0%,100%{transform:none}40%{transform:translateY(-34px)}}.hop{animation:hop .34s ease-out}
 #night{position:fixed;inset:0;z-index:55;background:#000;color:#B7A78F;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
 #night.on{display:flex}#night b{font-size:190px;font-weight:500;line-height:1;letter-spacing:-.03em}#night span{font-size:44px}
 #night.blank *{display:none}

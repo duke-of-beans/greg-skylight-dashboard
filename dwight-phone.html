@@ -245,7 +245,7 @@ function checkRoutines(forceRender){
     sbGet('greg_routines?person=eq.'+CFG.PERSON+'&routine_type=eq.'+rt+'&order=sort_order.asc'),
     sbGet('greg_routine_completions?person=eq.'+CFG.PERSON+'&completed_date=eq.'+today),
     sbGet('greg_chore_completions?person=eq.'+CFG.PERSON+'&completed_date=eq.'+today),
-    sbGet('greg_extra_chores?or=(person.eq.'+CFG.PERSON+',person.is.null)&always_available=eq.true&order=sort_order.asc')
+    sbGet('greg_extra_chores?or=(person.eq.'+CFG.PERSON+',person.is.null)&always_available=eq.true&order=points.asc')
   ]).then(function(r){
     _routines=r[0]||[];var completions=r[1]||[];_choreComps=r[2]||[];_extras=r[3]||[];
     if(!Array.isArray(_routines))_routines=[];
