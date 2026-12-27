@@ -273,7 +273,9 @@ var CFG = {
   LISTS: { shopping: 'a4f1107c-d01b-4918-9f3e-cd744b8a14b4', house: '55b079b2-b624-4b2c-803c-96c275d93f43', dinner: 'f0456bc7-d6f3-41fa-b8ca-51daef76b1c8' }
 };
 var LOOKS = [['daylight', 'Daylight', '#F4F6F8', '#14181D', '#A9C4DE'], ['slate', 'Slate', '#14181D', '#E6EAF0', '#3F5878'], ['pine', 'Pine', '#131A17', '#E8EEE9', '#5F8F74'], ['charcoal', 'Charcoal', '#161616', '#EDEDED', '#5F656C'], ['walnut', 'Walnut', '#1E1A16', '#F0EBE4', '#A06B50']];
-var WHO = { dad: 'Dad', david: 'David', kids: 'Kids', family: 'Family' };
+// Father and son are both named David, so the wall never says just "David".
+var NAMES = { srjr: ['David Sr.', 'David Jr.'], initials: ['David S.', 'David E.'], dad: ['Dad', 'David E.'] };
+var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family' };
 
 (function () {
   // ── Small helpers ─────────────────────────────────────────
@@ -308,7 +310,7 @@ var WHO = { dad: 'Dad', david: 'David', kids: 'Kids', family: 'Family' };
   function detail(e) { return [e.place, e.note].filter(Boolean).join('. ').replace(/\.\. /g, '. '); }
 
   // ── State ─────────────────────────────────────────────────
-  var set = Object.assign({ look: 'daylight', auto: false, day: 'daylight', night: 'slate', bright: 100, offFrom: '00:00', offTo: '05:30', off: 'clock', greg: false, sentinel: 'https://192.168.1.207:9443' }, load('settings', {}));
+  var set = Object.assign({ look: 'daylight', auto: false, day: 'daylight', night: 'slate', bright: 100, offFrom: '00:00', offTo: '05:30', off: 'clock', names: 'srjr', greg: false, sentinel: 'https://192.168.1.207:9443' }, load('settings', {}));
   var home = load('home', { events: [], notes: [], calendars: [] }), wx = load('weather', null), greg = load('added', []);
   var lists = load('lists', { shopping: [], house: [], dinner: [] }), kid = load('kid', { day: '', routines: [], done: [], extras: [], earned: [] }), tv = null;
   var view = 'home', calendarOpen = false, monthOpen = false, idle = null, wokenUntil = 0, online = { home: null };
@@ -392,7 +394,8 @@ var WHO = { dad: 'Dad', david: 'David', kids: 'Kids', family: 'Family' };
 
   // ── Drawing: home ─────────────────────────────────────────
   function draw() {
-    var now = T();
+    var now = T(), names = NAMES[set.names] || NAMES.srjr;
+    WHO.dad = names[0]; WHO.david = names[1];
     all('[data-clock]').forEach(function (e) { put(e, Wall.clock(now)); });
     all('[data-dayname]').forEach(function (e) { put(e, Wall.dayPhrase(now)); });
     // Before dawn "middle of the night" is the headline, and the day moves down a line.
@@ -515,13 +518,13 @@ var WHO = { dad: 'Dad', david: 'David', kids: 'Kids', family: 'Family' };
       var cur = Wall.look(set, now, wx), cals = (home.calendars || []).filter(function (c) { return c.owner !== 'family'; });
       return '<section style="position:absolute;left:44px;top:116px;width:650px"><h2 style="margin-bottom:14px">Look</h2><div style="display:flex;gap:16px">' + LOOKS.map(function (l) { return '<button class="sw' + (l[0] === cur ? ' on' : '') + '" data-look-pick="' + l[0] + '" aria-pressed="' + (l[0] === cur) + '"><i style="background:' + l[2] + ';--a:' + l[4] + ';color:' + l[3] + '"><u>' + Wall.clock(now) + '</u></i>' + l[1] + '</button>'; }).join('') + '</div>'
         + '<h2 style="margin:26px 0 10px">Day and night</h2><div class="panel" style="padding:8px 24px"><div class="set">Change the look at sunrise and sunset<span class="r"><button class="soft' + (set.auto ? ' on' : '') + '" data-do="auto">' + (set.auto ? ic('check', 22) + 'On' : 'Off') + '</button></span></div><div class="set" style="border:0;' + (set.auto ? '' : 'opacity:.5') + '">' + ic('sun') + 'By day ' + pick('day', name(set.day)) + '<span class="r">' + ic('moon') + 'At night ' + pick('night', name(set.night)) + '</span></div></div>'
-        + '<div class="set" style="border:0;margin-top:14px">' + ic('greg', 30, 'color:var(--gregtx)') + '<span>Greg above the wall</span><span class="r"><button class="soft' + (set.greg ? ' on' : '') + '" data-do="gregon">' + (set.greg ? ic('check', 22) + 'On' : 'Off') + '</button></span></div><div style="font-size:20px;color:var(--tx2)">Adds the Greg button. Everything else works the same without him.</div></section>'
+        + '<div class="set" style="border:0;margin-top:14px">' + ic('greg', 30, 'color:var(--gregtx)') + '<span>Greg above the wall</span><span class="r"><button class="soft' + (set.greg ? ' on' : '') + '" data-do="gregon">' + (set.greg ? ic('check', 22) + 'On' : 'Off') + '</button></span></div><div style="font-size:20px;color:var(--tx2)">Adds the Greg button. Everything else works the same without him.</div><div class="set" style="border:0;min-height:60px">' + dot('dad') + dot('david') + '<span>Names</span><span class="r">' + pick('names', NAMES[set.names].join(' and ')) + '</span></div></section>'
         + '<section style="position:absolute;left:740px;top:116px;width:496px"><h2>This wall</h2>'
         + '<div class="set">' + ic('wifi') + '<span>Wi-Fi<br><span style="font-size:20px;color:var(--tx2)">' + (navigator.onLine ? 'Connected' : 'Not connected') + '</span></span><span class="r"><button class="soft" data-do="wifi">Change</button></span></div>'
         + '<div class="set">' + ic('sun') + '<span>Brightness</span><span class="r"><input type="range" min="25" max="100" step="5" value="' + set.bright + '" aria-label="Brightness" id="bright"></span></div>'
         + '<div class="set">' + ic('moon') + '<span>Overnight</span><span class="r">' + pick('off', { clock: 'Dim clock', black: 'Screen off', on: 'Stay on' }[set.off]) + '</span></div>'
         + (set.off !== 'on' ? '<div class="set"><span style="width:28px"></span><span>From</span>' + pick('offFrom', hour(set.offFrom)) + '<span>to</span>' + pick('offTo', hour(set.offTo)) + '</div>' : '')
-        + '<div class="set">' + ic('cal') + '<span>Calendars<br><span style="font-size:20px;color:var(--tx2)">' + (cals.map(function (c) { return esc(c.name) + (c.state === 'ok' ? ', connected' : c.state === 'not_shared' ? ', waiting to be shared' : ', reconnecting'); }).join('<br>') || 'Not connected yet') + '</span></span><span class="r"><button class="soft" data-do="recheck">Check now</button></span></div>'
+        + '<div class="set">' + ic('cal') + '<span>Calendars<br><span style="font-size:20px;color:var(--tx2)">' + (cals.map(function (c) { return esc(WHO[c.owner] || c.name) + (c.state === 'ok' ? ', connected' : c.state === 'not_shared' ? ', waiting to be shared' : ', reconnecting'); }).join('<br>') || 'Not connected yet') + '</span></span><span class="r"><button class="soft" data-do="recheck">Check now</button></span></div>'
         + '<div class="set" style="border:0">' + ic('reload') + '<span>Reload the wall</span><span class="r"><button class="soft" data-do="reload">Reload</button></span></div></section>';
     }
   };
@@ -563,6 +566,7 @@ var WHO = { dad: 'Dad', david: 'David', kids: 'Kids', family: 'Family' };
     var opts, title;
     if (key === 'day' || key === 'night') { title = key === 'day' ? 'Look by day' : 'Look at night'; opts = LOOKS.map(function (l) { return [l[0], l[1]]; }); }
     else if (key === 'off') { title = 'Overnight'; opts = [['clock', 'Dim clock'], ['black', 'Screen off'], ['on', 'Stay on']]; }
+    else if (key === 'names') { title = 'Names on the calendar'; opts = Object.keys(NAMES).map(function (k) { return [k, NAMES[k].join(' and ')]; }); }
     else { title = key === 'offFrom' ? 'Overnight starts' : 'Overnight ends'; opts = []; for (var i = 0; i < 24; i++) { var h = (key === 'offFrom' ? 20 : 4) * 60 + i * 30, v = Wall.two(Math.floor(h / 60) % 24) + ':' + Wall.two(h % 60); opts.push([v, Wall.clockAp(new Date(2000, 0, 1, +v.slice(0, 2), +v.slice(3)))]); } }
     sheet(function () { return sheetHead(title) + '<div class="chips">' + opts.map(function (o) { return '<button class="soft' + (set[key] === o[0] ? ' on' : '') + '" data-set="' + key + '=' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>'; });
   }
