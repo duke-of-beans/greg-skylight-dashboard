@@ -167,6 +167,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     // keeps the day's list up instead, so an appointment is never behind a photo.
     var late = Wall.inWindow(now, set.offFrom, set.offTo) && Date.now() > wokenUntil, dark = late && (set.overnight === 'clock' || set.overnight === 'black');
     $('night').classList.toggle('on', dark); $('night').classList.toggle('blank', set.overnight === 'black');
+    if (window.gregDisplay && window.gregDisplay.leftOpen(touched)) window.gregDisplay.close();
     var left = view === 'home' && !calendarOpen && !sheetFn && !$('gregDisplay').classList.contains('open') && set.frameAfter > 0 && Date.now() - touched > set.frameAfter * 60000;
     showFrame(!dark && left && Wall.homeMode(events(), now, false) !== 'list', late);
   }
@@ -363,18 +364,20 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   function drawShapes() { $('gregDisplayBody').innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;gap:44px"><div class="panel" style="padding:26px 60px">' + shape(want, 190, 'none;stroke:var(--tx);stroke-width:5;stroke-dasharray:9 7') + '</div><div style="display:flex;gap:40px">' + row.map(function (n) { return '<button class="card" data-shape="' + n + '" style="width:240px;height:240px">' + shape(n, 170) + '</button>'; }).join('') + '</div></div>'; say('Find the ' + want + '.'); }
 
   // ── Moving around ─────────────────────────────────────────
-  function go(v) {
+  function go(v, alone) {
     if (v !== view) closeSheet();
     view = v; if (v !== 'home') calendarOpen = false; if (v !== 'plan') monthOpen = false;
     $('home').classList.toggle('on', v === 'home'); $('page').classList.toggle('on', v !== 'home'); $('page').classList.toggle('asking', v === 'askgreg');
-    $('body')._h = null; draw(); stir();
+    $('body')._h = null; if (!alone) stir(); draw();
     if (window.__still) return;
     if (v === 'household' || v === 'kids' || v === 'cookbook') fetchHouse(); if (OPEN[v]) OPEN[v](); if (v === 'entertainment') fetchTv(); if (v === 'plan' || v === 'settings') fetchHome();
   }
   var OPEN = {}; // what a page fetches when it is opened (more.js adds its own)
+  // Only a person counts as a touch. The wall putting itself back to its home page
+  // must not, or the photos never get their turn.
   function stir() {
     touched = Date.now();
-    clearTimeout(idle); idle = setTimeout(function () { closeSheet(); calendarOpen = false; go('home'); }, /household|cookbook|askgreg|music|tv/.test(view) ? 300000 : 150000);
+    clearTimeout(idle); idle = setTimeout(function () { closeSheet(); calendarOpen = false; go('home', true); }, /household|cookbook|askgreg|music|tv/.test(view) ? 300000 : 150000);
     if (bridge('resetDim')) Greg.resetDim();
   }
   var toastT = null, undo = null;

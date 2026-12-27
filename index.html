@@ -494,6 +494,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     // keeps the day's list up instead, so an appointment is never behind a photo.
     var late = Wall.inWindow(now, set.offFrom, set.offTo) && Date.now() > wokenUntil, dark = late && (set.overnight === 'clock' || set.overnight === 'black');
     $('night').classList.toggle('on', dark); $('night').classList.toggle('blank', set.overnight === 'black');
+    if (window.gregDisplay && window.gregDisplay.leftOpen(touched)) window.gregDisplay.close();
     var left = view === 'home' && !calendarOpen && !sheetFn && !$('gregDisplay').classList.contains('open') && set.frameAfter > 0 && Date.now() - touched > set.frameAfter * 60000;
     showFrame(!dark && left && Wall.homeMode(events(), now, false) !== 'list', late);
   }
@@ -690,18 +691,20 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   function drawShapes() { $('gregDisplayBody').innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;gap:44px"><div class="panel" style="padding:26px 60px">' + shape(want, 190, 'none;stroke:var(--tx);stroke-width:5;stroke-dasharray:9 7') + '</div><div style="display:flex;gap:40px">' + row.map(function (n) { return '<button class="card" data-shape="' + n + '" style="width:240px;height:240px">' + shape(n, 170) + '</button>'; }).join('') + '</div></div>'; say('Find the ' + want + '.'); }
 
   // ── Moving around ─────────────────────────────────────────
-  function go(v) {
+  function go(v, alone) {
     if (v !== view) closeSheet();
     view = v; if (v !== 'home') calendarOpen = false; if (v !== 'plan') monthOpen = false;
     $('home').classList.toggle('on', v === 'home'); $('page').classList.toggle('on', v !== 'home'); $('page').classList.toggle('asking', v === 'askgreg');
-    $('body')._h = null; draw(); stir();
+    $('body')._h = null; if (!alone) stir(); draw();
     if (window.__still) return;
     if (v === 'household' || v === 'kids' || v === 'cookbook') fetchHouse(); if (OPEN[v]) OPEN[v](); if (v === 'entertainment') fetchTv(); if (v === 'plan' || v === 'settings') fetchHome();
   }
   var OPEN = {}; // what a page fetches when it is opened (more.js adds its own)
+  // Only a person counts as a touch. The wall putting itself back to its home page
+  // must not, or the photos never get their turn.
   function stir() {
     touched = Date.now();
-    clearTimeout(idle); idle = setTimeout(function () { closeSheet(); calendarOpen = false; go('home'); }, /household|cookbook|askgreg|music|tv/.test(view) ? 300000 : 150000);
+    clearTimeout(idle); idle = setTimeout(function () { closeSheet(); calendarOpen = false; go('home', true); }, /household|cookbook|askgreg|music|tv/.test(view) ? 300000 : 150000);
     if (bridge('resetDim')) Greg.resetDim();
   }
   var toastT = null, undo = null;
@@ -868,7 +871,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
 
   // Cooking: one step at a time, readable from the stove.
   var at = 0;
-  X.cook = function () { at = 0; W.closeSheet(); window.gregDisplay.show({ kind: 'generated', title: dish.name, html: ' ', timeout_s: 0 }); cookStep(); };
+  X.cook = function () { at = 0; W.closeSheet(); window.gregDisplay.show({ kind: 'generated', title: dish.name, html: ' ', timeout_s: 0, stay: 90 }); cookStep(); };
   X.cookto = function (n) { at = +n; if (at >= dish.steps.length) { window.gregDisplay.close(); if (dish.id) W.act('recipe_made', { id: dish.id }).then(W.fetchHouse, function () {}); W.toast('Enjoy it'); return; } cookStep(); };
   X.readit = function () { gregSays(dish.steps[at]); };
   function cookStep() {
@@ -1039,7 +1042,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   var dismissEl = document.getElementById('gregDisplayDismiss');
 
   var closeTimer = null, countdownTick = null, modeCleanup = null;
-  var current = null, closing = null;
+  var current = null, closing = null, shownAt = 0;
 
   var ws = null, reconnectDelay = 2000;
   function connectWs(){
@@ -1062,7 +1065,9 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
 
   // The Greg button: tells CORTEX someone at the wall wants him, and where they are.
   window.gregWake = function(where){ if (ws && ws.readyState === 1) ws.send(JSON.stringify({type:'wake', context:{source:'skylight-ask', card:where, time:new Date().toISOString()}})); };
-  window.gregDisplay = { show: showDisplay, close: closeDisplay, action: showAction };
+  // A game, or a recipe's steps, that everyone walked away from. Anything shown for a set time closes itself.
+  function leftOpen(touched) { return !!current && !(current.timeout_s > 0) && Date.now() - Math.max(touched, shownAt) > (current.stay || 10) * 60000; }
+  window.gregDisplay = { show: showDisplay, close: closeDisplay, action: showAction, leftOpen: leftOpen };
 
   var actionTimer = null;
   function showAction(text){
@@ -1081,7 +1086,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
 
     clearTimeout(closing);
     cleanupMode();
-    current = d;
+    current = d; shownAt = Date.now();
     titleEl.textContent = d.title || '';
     bodyEl.innerHTML = '';
     bodyEl.scrollTop = 0;
@@ -1090,7 +1095,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
       // Structured views live in the dashboard cards, never in the overlay.
       // (Opening the overlay here left a blank full-screen panel over the card.)
       clearInterval(countdownTick); timerEl.textContent = '';
-      renderStructured(d);
+      current = null; renderStructured(d);
       if (typeof Greg !== 'undefined' && Greg.resetDim) Greg.resetDim();
       return;
     }

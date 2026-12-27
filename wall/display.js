@@ -8,7 +8,7 @@
   var dismissEl = document.getElementById('gregDisplayDismiss');
 
   var closeTimer = null, countdownTick = null, modeCleanup = null;
-  var current = null, closing = null;
+  var current = null, closing = null, shownAt = 0;
 
   var ws = null, reconnectDelay = 2000;
   function connectWs(){
@@ -31,7 +31,9 @@
 
   // The Greg button: tells CORTEX someone at the wall wants him, and where they are.
   window.gregWake = function(where){ if (ws && ws.readyState === 1) ws.send(JSON.stringify({type:'wake', context:{source:'skylight-ask', card:where, time:new Date().toISOString()}})); };
-  window.gregDisplay = { show: showDisplay, close: closeDisplay, action: showAction };
+  // A game, or a recipe's steps, that everyone walked away from. Anything shown for a set time closes itself.
+  function leftOpen(touched) { return !!current && !(current.timeout_s > 0) && Date.now() - Math.max(touched, shownAt) > (current.stay || 10) * 60000; }
+  window.gregDisplay = { show: showDisplay, close: closeDisplay, action: showAction, leftOpen: leftOpen };
 
   var actionTimer = null;
   function showAction(text){
@@ -50,7 +52,7 @@
 
     clearTimeout(closing);
     cleanupMode();
-    current = d;
+    current = d; shownAt = Date.now();
     titleEl.textContent = d.title || '';
     bodyEl.innerHTML = '';
     bodyEl.scrollTop = 0;
@@ -59,7 +61,7 @@
       // Structured views live in the dashboard cards, never in the overlay.
       // (Opening the overlay here left a blank full-screen panel over the card.)
       clearInterval(countdownTick); timerEl.textContent = '';
-      renderStructured(d);
+      current = null; renderStructured(d);
       if (typeof Greg !== 'undefined' && Greg.resetDim) Greg.resetDim();
       return;
     }

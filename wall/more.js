@@ -67,7 +67,7 @@
 
   // Cooking: one step at a time, readable from the stove.
   var at = 0;
-  X.cook = function () { at = 0; W.closeSheet(); window.gregDisplay.show({ kind: 'generated', title: dish.name, html: ' ', timeout_s: 0 }); cookStep(); };
+  X.cook = function () { at = 0; W.closeSheet(); window.gregDisplay.show({ kind: 'generated', title: dish.name, html: ' ', timeout_s: 0, stay: 90 }); cookStep(); };
   X.cookto = function (n) { at = +n; if (at >= dish.steps.length) { window.gregDisplay.close(); if (dish.id) W.act('recipe_made', { id: dish.id }).then(W.fetchHouse, function () {}); W.toast('Enjoy it'); return; } cookStep(); };
   X.readit = function () { gregSays(dish.steps[at]); };
   function cookStep() {
