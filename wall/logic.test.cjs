@@ -53,12 +53,12 @@ test('days are this house\'s days', () => {
 });
 test('photos: this week in other years comes round often', () => {
   const day = (s) => +at(s + 'T12:00:00-08:00');
-  assert.equal(W.whenTaken(day('2023-12-31'), now), 'This week, 3 years ago');
-  assert.equal(W.whenTaken(day('2025-12-27'), now), 'This week, a year ago');
-  assert.equal(W.whenTaken(day('2026-12-25'), now), 'December 2026', 'this year is not a memory yet');
-  assert.equal(W.whenTaken(day('2025-07-04'), now), 'July 2025');
-  assert.equal(W.whenTaken(day('2025-12-30'), at('2027-01-01T10:00:00-08:00')), 'This week, a year ago', 'across New Year');
-  assert.equal(W.whenTaken(null, now), '');
+  assert.equal(W.yearsAgo(day('2023-12-31'), now), 3);
+  assert.equal(W.yearsAgo(day('2025-12-27'), now), 1);
+  assert.equal(W.yearsAgo(day('2026-12-25'), now), 0, 'this year is not a memory yet');
+  assert.equal(W.yearsAgo(day('2025-07-04'), now), 0);
+  assert.equal(W.yearsAgo(day('2025-12-30'), at('2027-01-01T10:00:00-08:00')), 1, 'across New Year');
+  assert.equal(W.yearsAgo(null, now), 0);
   const album = [...Array(20)].map((_, i) => ({ id: i, taken: day(i < 2 ? '2024-12-29' : '2025-06-01') }));
   const order = W.albumOrder(album, now, () => 0.5);
   assert.equal(order.length, 20); assert.equal(new Set(order).size, 20);

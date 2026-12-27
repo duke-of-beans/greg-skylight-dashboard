@@ -99,26 +99,17 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     }).catch(function () {});
   }
   var framing = false, pic = 0, picTurn = 0;
-  function showFrame(on, dim, now) {
+  function showFrame(on, dim) {
     on = on && shots.length > 0;
     $('frame').classList.toggle('on', on); $('frame').classList.toggle('dim', dim);
-    if (on) {
-      var n = Wall.nextEvent(events(), now), same = n && Wall.dayKey(Wall.when(n.start)) === Wall.dayKey(now);
-      put($('framenext'), n ? dot(n.who) + (same ? '' : 'Tomorrow, ') + Wall.clockAp(Wall.when(n.start)) + ', <span class="clip" style="font:inherit;max-width:520px">' + esc(n.title) + '</span>' : 'Nothing scheduled');
-    }
-    if (on !== framing) { framing = on; turns = 0; if (on) nextPic(); else $('framecard').classList.remove('on'); }
+    if (on !== framing) { framing = on; if (on) nextPic(); }
   }
   function sized(p) { return /^file:/.test(p.url) ? p.url : p.url + '=w1920-h1080-no'; } // the whole picture, and no play button on a film's still
   function picture(p, done) { var im = new Image(); im.alt = ''; im.onload = function () { done(im); }; im.onerror = function () { done(null); }; im.src = sized(p); }
-  var turns = 0;
   function nextPic() {
     if (!framing || !shots.length) return;
-    // Mornings and evenings, every fourth picture shares the screen with the day.
-    var now = T(), h = now.getHours(), card = turns++ % 4 === 1 && (h >= 6 && h < 11 || h >= 17 && h < 22) ? h < 11 ? 0 : 1 : -1;
-    $('framecard').classList.toggle('on', card >= 0); $('frame').classList.toggle('carded', card >= 0); if (card >= 0) put($('framecard'), dayCard(card, now));
-    var turn = ++picTurn, one = shots[shot = (shot + 1) % shots.length], two = shots[(shot + 1) % shots.length], pair = card < 0 && shots.length > 1 && one.w < one.h && two.w < two.h;
+    var turn = ++picTurn, one = shots[shot = (shot + 1) % shots.length], two = shots[(shot + 1) % shots.length], pair = shots.length > 1 && one.w < one.h && two.w < two.h;
     if (pair) shot = (shot + 1) % shots.length;
-    put($('framewhen'), esc(Wall.whenTaken(one.taken, now)));
     picture(one, function (a) {
       if (!a) return;
       if (!pair) return hang([a], one.w / one.h, turn);
@@ -146,14 +137,13 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     img.src = url;
   }
 
-  // One day at a glance: in the photo frame, and as a page.
+  // One day at a glance, for its own page.
   function dayName(d, now) { return d ? 'Tomorrow, ' + Wall.DAYS[Wall.addDays(now, 1).getDay()] : 'Today, ' + Wall.DAYS[now.getDay()]; }
   function skyLine(d) { var w = wx && wx.days && Date.now() - wx.at < 6 * 3600000 && wx.days[d]; return w ? { w: w, text: w.hi + '° and ' + w.word + (w.rain >= 50 ? ', rain likely' : w.rain >= 25 ? ', maybe rain' : '') } : null; }
   function dayRows(d, now, n) {
     var l = Wall.eventsOn(events(), Wall.addDays(now, d)); if (!d) l = l.filter(function (e) { return e.allDay || Wall.isAhead(e, now); });
     return l.slice(0, n).map(function (e) { return '<div class="lrow">' + dot(e.who) + '<span class="tm">' + (e.allDay ? 'All day' : Wall.clockAp(Wall.when(e.start))) + '</span><span class="clip" style="font-weight:600">' + esc(e.title) + '</span><span class="who">' + WHO[e.who] + '</span></div>'; }).join('') + (l.length > n ? '<div style="padding-top:8px">and ' + (l.length - n) + ' more</div>' : '') || '<div class="lrow" style="border:0">' + ic('check') + (d ? 'Nothing scheduled' : 'Nothing more today') + '</div>';
   }
-  function dayCard(d, now) { var s = skyLine(d); return '<h2>' + dayName(d, now) + '</h2>' + (s ? '<p>' + ic(s.w.icon, 36) + s.text + '</p>' : '') + dayRows(d, now, 5); }
 
   // ── Drawing: home ─────────────────────────────────────────
   function draw() {
@@ -172,12 +162,12 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     $('shade').style.opacity = (100 - set.bright) / 100;
     if (view === 'home') drawHome(now); else drawPage(now);
     put($('nav'), [['household', 'basket', 'Household'], ['kids', 'star', 'Kids'], ['plan', 'cal', 'Plan &amp; Remember'], ['entertainment', 'tv', 'Entertainment']].map(function (n) { return '<button class="pill" data-go="' + n[0] + '">' + ic(n[1]) + n[2] + '</button>'; }).join('') + (set.greg ? '<button class="pill greg" data-do="greg">' + ic('greg') + 'Greg</button>' : ''));
-    // Left alone, the wall is a photo frame, day and night. Anything within the hour
+    // Left alone, the wall is only photos, day and night: no clock, no words. Anything within the hour
     // keeps the day's list up instead, so an appointment is never behind a photo.
     var late = Wall.inWindow(now, set.offFrom, set.offTo) && Date.now() > wokenUntil, dark = late && (set.overnight === 'clock' || set.overnight === 'black');
     $('night').classList.toggle('on', dark); $('night').classList.toggle('blank', set.overnight === 'black');
     var left = view === 'home' && !calendarOpen && !sheetFn && !$('gregDisplay').classList.contains('open') && set.frameAfter > 0 && Date.now() - touched > set.frameAfter * 60000;
-    showFrame(!dark && left && Wall.homeMode(events(), now, false) !== 'list', late, now);
+    showFrame(!dark && left && Wall.homeMode(events(), now, false) !== 'list', late);
   }
   function drawHome(now) {
     var ev = events(), next = Wall.nextEvent(ev, now);
@@ -437,10 +427,19 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   document.addEventListener('input', function (e) { if (e.target.id === 'bright') { set.bright = +e.target.value; save('settings', set); $('shade').style.opacity = (100 - set.bright) / 100; } });
   document.addEventListener('change', function (e) { if (e.target.id === 'evdate' && e.target.value) { draft.title = $('evtitle').value; draft.date = e.target.value; redrawSheet(); } });
   document.addEventListener('pointerdown', function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-key'); if (k) { tone(+k, 0, 1.1); e.target.style.filter = 'brightness(1.25)'; setTimeout(function () { e.target.style.filter = ''; }, 180); } }, { passive: true });
-  // A touch on the frame only wakes the wall; it never presses what is underneath.
-  ['night', 'frame'].forEach(function (id) { $(id).addEventListener('click', function (e) { e.stopPropagation(); wokenUntil = Date.now() + 180000; stir();
-    // The first touch of the morning opens the day.
-    var now = T(), key = Wall.dayKey(now); if (now.getHours() >= 5 && now.getHours() < 11 && load('morning', '') !== key) { save('morning', key); go('day'); } else draw(); }); });
+  // A touch on the photos, or talking to Greg, brings the wall up. The touch never
+  // presses what is underneath, and the first time each morning opens the day.
+  function wake() {
+    var resting = framing || $('night').classList.contains('on'), now = T(), key = Wall.dayKey(now);
+    wokenUntil = Date.now() + 180000; stir();
+    if (resting && now.getHours() >= 5 && now.getHours() < 11 && load('morning', '') !== key) { save('morning', key); go('day'); } else draw();
+  }
+  ['night', 'frame'].forEach(function (id) { $(id).addEventListener('click', function (e) { e.stopPropagation(); wake(); }); });
+  // Sentinel holds this open until someone talks to Greg, then answers at once.
+  var spokenAt = -1;
+  function listen() {
+    ask('heard?since=' + spokenAt, 40000).then(function (r) { var fresh = spokenAt >= 0 && r.at > spokenAt; spokenAt = Math.max(spokenAt, r.at); if (fresh) wake(); listen(); }, function () { setTimeout(listen, 15000); });
+  }
 
   // ── For the kiosk app and for Greg ────────────────────────
   window.gregBack = function () { if ($('gregDisplay').classList.contains('open')) window.gregDisplay.close(); else if (sheetFn) closeSheet(); else { calendarOpen = false; go('home'); } };
@@ -452,7 +451,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     if (d.view === 'calendar') fetchHome(); if (d.view === 'grocery') fetchHouse();
   };
   if (window.__still) window.__nextPic = nextPic;
-  window.wallTest = { idle: function (min) { touched = Date.now() - min * 60000; draw(); }, photos: function (list) { shots = list; shot = -1; draw(); }, set: function (o) { if (o.home) home = o.home; if (o.lists) lists = o.lists; if (o.kid) kid = o.kid; if (o.wx) wx = o.wx; if (o.settings) Object.assign(set, o.settings); if (o.tv) tv = o.tv; if (o.recipes) recipes = o.recipes; if (o.shows) shows = o.shows; draw(); }, go: go };
+  window.wallTest = { wake: wake, idle: function (min) { touched = Date.now() - min * 60000; draw(); }, photos: function (list) { shots = list; shot = -1; draw(); }, set: function (o) { if (o.home) home = o.home; if (o.lists) lists = o.lists; if (o.kid) kid = o.kid; if (o.wx) wx = o.wx; if (o.settings) Object.assign(set, o.settings); if (o.tv) tv = o.tv; if (o.recipes) recipes = o.recipes; if (o.shows) shows = o.shows; draw(); }, go: go };
   // What more.js builds on.
   window.WALL = { $: $, all: all, esc: esc, put: put, ic: ic, dot: dot, load: load, save: save, get: get, ask: ask, act: act, why: why, T: T, set: set, WHO: WHO, PAGES: PAGES, TITLES: TITLES, DO: DO, X: X, FORM: FORM, OPEN: OPEN, PLAY: PLAY, BEASTS: BEASTS, beast: beast,
     sheet: sheet, sheetHead: sheetHead, redrawSheet: redrawSheet, closeSheet: closeSheet, toast: toast, draw: draw, go: go, addTo: addTo, tone: tone, say: say, bridge: bridge, openApp: openApp, changeHome: changeHome, fetchHouse: fetchHouse,
@@ -463,7 +462,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   stir();
   if (!window.__still) {
     fetchHome().then(function () { if (home.settings && home.settings.names !== set.names) changeHome({ settings: { names: set.names } }).catch(function () {}); }); fetchWeather(); fetchPhotos(); fetchHouse();
-    setInterval(draw, 5000); setInterval(fetchHome, 120000); setInterval(fetchHouse, 300000); setInterval(fetchWeather, 1200000); setInterval(fetchPhotos, 3600000); setInterval(nextShot, 25000);
+    listen(); setInterval(draw, 5000); setInterval(fetchHome, 120000); setInterval(fetchHouse, 300000); setInterval(fetchWeather, 1200000); setInterval(fetchPhotos, 3600000); setInterval(nextShot, 25000);
     setInterval(function () { if (view === 'household') fetchHouse(); if (view === 'entertainment') fetchTv(); if (bridge('resetDim')) Greg.resetDim(); }, 30000);
     window.addEventListener('online', function () { fetchHome(); fetchHouse(); fetchWeather(); fetchPhotos(); });
   }
