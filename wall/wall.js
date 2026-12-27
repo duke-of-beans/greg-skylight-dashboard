@@ -114,7 +114,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
       var first = !shots.length; shots = got; if (first) nextShot();
     }).catch(function () {});
   }
-  var framing = false, pic = 0;
+  var framing = false, pic = 0, picTurn = 0;
   function showFrame(on, dim, now) {
     on = on && shots.length > 0;
     $('frame').classList.toggle('on', on); $('frame').classList.toggle('dim', dim);
@@ -124,23 +124,40 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     }
     if (on !== framing) { framing = on; if (on) nextPic(); }
   }
+  // The photo service hands out cropped copies, and its video stills carry a play
+  // button. Google serves the whole picture, without the button, for the asking.
+  function whole(url) { return url.replace(/=[^=\/]*$/, '=w1920-h1080-no'); }
+  function picture(i, done) {
+    var im = new Image(); im.alt = '';
+    im.onload = function () { done(im, im.naturalWidth / im.naturalHeight); }; im.onerror = function () { done(null, 0); };
+    im.src = whole(shots[i % shots.length]);
+  }
   function nextPic() {
     if (!framing || !shots.length) return;
-    shot = (shot + 1) % shots.length;
-    var els = all('#frame .pic'), to = els[pic = 1 - pic], from = els[1 - pic], img = to.querySelector('img');
-    img.onload = function () {
-      // Close to the screen's shape fills it; anything else is shown whole.
-      var shape = img.naturalWidth / img.naturalHeight; to.classList.toggle('fill', shape > 1.45 && shape < 2.2);
-      var c = to.querySelector('canvas').getContext('2d'); c.filter = 'blur(5px)'; c.drawImage(img, -8, -8, 112, 70);
-      to.classList.add('on'); from.classList.remove('on');
-    };
-    img.src = shots[shot];
+    var turn = ++picTurn; shot = (shot + 1) % shots.length;
+    picture(shot, function (one, shape) {
+      if (!one) return;
+      if (shape > 1 || shots.length < 2) return hang([one], shape, turn);
+      picture(shot + 1, function (two, other) {
+        var pair = two && other <= 1;
+        if (pair && turn === picTurn) shot = (shot + 1) % shots.length;
+        hang(pair ? [one, two] : [one], shape, turn);
+      });
+    });
+  }
+  function hang(ims, shape, turn) {
+    if (turn !== picTurn) return;
+    var els = all('#frame .pic'), to = els[pic = 1 - pic], row = to.querySelector('.row'), c = to.querySelector('canvas').getContext('2d');
+    row.textContent = ''; ims.forEach(function (im) { row.appendChild(im); });
+    to.classList.toggle('fill', ims.length < 2 && shape > 1.45 && shape < 2.2);
+    c.filter = 'blur(5px)'; ims.forEach(function (im, i) { var w = 112 / ims.length; c.drawImage(im, -8 + i * w, -8, w, 70); });
+    to.classList.add('on'); els[1 - pic].classList.remove('on');
   }
   function nextShot() {
     if (framing) return nextPic();
     if (!shots.length || view !== 'home') return;
     shot = (shot + 1) % shots.length;
-    var img = new Image(), url = shots[shot];
+    var img = new Image(), url = whole(shots[shot]);
     img.onload = function () {
       var els = all('#photo .shot'), to = els[face = 1 - face];
       to.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
