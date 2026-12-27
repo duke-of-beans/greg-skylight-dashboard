@@ -1,6 +1,19 @@
 # CLAUDE_INSTRUCTIONS.md — greg-skylight-dashboard
 
-# Last Updated: 2026-09-07
+# Last Updated: 2026-12-27
+
+## The wall (2026-12-27: rebuilt for Dad's kitchen)
+
+- **Source:** `wall/` (`wall.html`, `wall.css`, `logic.js`, `wall.js`, `display.js`). `node scripts/build-wall.mjs` puts them into the single `index.html`. Edit `wall/`, never `index.html`; CI fails when they differ.
+- **Tests:** `node --test wall/logic.test.cjs`, `node scripts/check-page.mjs`.
+- **Install:** `adb -s 192.168.1.219:5555 push index.html /sdcard/dashboard.html`, then start `com.greg.kiosk/.KioskActivity`.
+- **Runs on** WebView 95 at 1280x720. No `:has()`, container queries or `text-wrap`.
+- **Home rule (David):** one large next event by default; the day as a list when the calendar is opened or anything is within the hour (`Wall.homeMode`).
+- **Looks:** Daylight (default), Slate, Pine, Charcoal, Walnut, with an optional sunrise/sunset switch. All colour is CSS variables on `body[data-look]`.
+- **Calendars:** `GET /v1/wall/home` on Sentinel (`Gregore-private/surface/wall_home.py`), which answers only the wall's devices. Never put Dad's events in `family_events`; that table is open to anyone holding the key in this public repo. What Greg adds by voice still arrives there and is shown too.
+- **Lists:** `grocery_lists` rows "Dad's House", "Around the House", "Dinner Tonight".
+- **Greg is optional.** Off by default in Settings; the wall is complete without him.
+- The first wall is in git history before this change. Sections below describe it and are kept for the display layer and the phone pages.
 
 ## Pre-Flight
 
