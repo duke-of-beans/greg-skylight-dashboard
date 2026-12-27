@@ -325,6 +325,12 @@ body.card-open .persistent-overlay,body.card-open .nav-bar,body.card-open .glanc
 <!-- greg-device.js lives only on the device (set at pairing), never in git: window.GREG_DEVICE = '<token>' -->
 <script src="greg-device.js"></script>
 <script>
+// Calendar day on the wall's own clock. toISOString() gives the UTC day, which is
+// already tomorrow after 4 PM Pacific.
+function localDate(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+// Google sends all-day events as a bare date, which Date() would read as UTC midnight.
+function eventDate(v){return new Date(v.length===10?v+'T12:00:00':v);}
+
 var CFG = {
   // Supabase (grocery lists) — LIVE
   SUPABASE_URL: 'https://zdmxqzkqutizehynqojk.supabase.co',
@@ -811,7 +817,7 @@ function updateGlanceStrip(){
 
   // 3. Next event today
   var now = new Date();
-  var todayStr = now.toISOString().split('T')[0];
+  var todayStr = localDate(now);
   sbGet('family_events?event_date=eq.'+todayStr+'&order=event_time.asc').then(function(events){
     (events||[]).filter(function(ev){
       if(!ev.event_time) return true;
@@ -866,8 +872,8 @@ var countdownData = [];
 function fetchCountdowns(){
   var today = new Date();
   var future = new Date(today.getTime() + 30*86400000); // next 30 days
-  var todayStr = today.toISOString().split('T')[0];
-  var futureStr = future.toISOString().split('T')[0];
+  var todayStr = localDate(today);
+  var futureStr = localDate(future);
   sbGet('family_events?event_type=in.(birthday,holiday)&event_date=gte.'+todayStr+'&event_date=lte.'+futureStr+'&order=event_date.asc')
     .then(function(events){
       countdownData = (events||[]).map(function(ev){
@@ -1096,7 +1102,7 @@ function switchKid(kid){
 }
 
 function fetchKidData(){
-  var today = new Date().toISOString().split('T')[0];
+  var today = localDate(new Date());
   // Determine which routine type to show based on time
   var hour = new Date().getHours();
   var routineType = hour < 12 ? 'morning' : (hour < 16 ? 'after_school' : 'bedtime');
@@ -1249,7 +1255,7 @@ function renderKidExtras(){
 }
 
 function toggleRoutineStep(routineId, currentlyDone){
-  var today = new Date().toISOString().split('T')[0];
+  var today = localDate(new Date());
   if(currentlyDone){
     sbFetch('greg_routine_completions?routine_id=eq.'+routineId+'&completed_date=eq.'+today,{method:'DELETE',headers:{'Prefer':'return=minimal'}}).then(function(){fetchKidData()});
   } else {
@@ -1261,7 +1267,7 @@ function toggleRoutineStep(routineId, currentlyDone){
 }
 
 function claimExtra(choreId){
-  var today = new Date().toISOString().split('T')[0];
+  var today = localDate(new Date());
   var already = kidExtraCompletions.find(function(c){return c.chore_id===choreId});
   if(already){
     // UNDO — tap again to uncomplete
@@ -1660,7 +1666,7 @@ function renderTomorrow(){
   var body = document.getElementById('tomorrowBody');
   var tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
-  var tStr = tomorrow.toISOString().split('T')[0];
+  var tStr = localDate(tomorrow);
   var DOW = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
   var MO = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var dayLabel = DOW[tomorrow.getDay()] + ', ' + MO[tomorrow.getMonth()] + ' ' + tomorrow.getDate();
@@ -2033,7 +2039,7 @@ function buildMorningBrief(){
   }
   
   // Today's events (first 3)
-  var todayStr = new Date().toISOString().split('T')[0];
+  var todayStr = localDate(new Date());
   return sbGet('family_events?event_date=eq.'+todayStr+'&order=event_time.asc&limit=3').then(function(events){
     events = events || [];
     if(events.length === 1){
@@ -2054,7 +2060,7 @@ function tryMorningBrief(){
   if(morningBriefDelivered) return;
   
   // Only deliver once per day — use a date key
-  var todayKey = 'brief-' + new Date().toISOString().split('T')[0];
+  var todayKey = 'brief-' + localDate(new Date());
   if(window._briefKey === todayKey) return;
   
   // Wait for PLEXUS data to be loaded
@@ -2231,6 +2237,9 @@ function fetchCalendar(){
   var monthEnd=new Date(now.getFullYear(),now.getMonth()+1,0,23,59,59).toISOString();
   var todayStart=now.toISOString();
   var todayEnd=new Date(now.getTime()+7*86400000).toISOString();
+  // The list runs seven days ahead, which can pass the end of the month.
+  var lastOfMonth=localDate(new Date(now.getFullYear(),now.getMonth()+1,0)),weekAhead=localDate(new Date(now.getTime()+7*86400000));
+  var listEnd=weekAhead>lastOfMonth?weekAhead:lastOfMonth;
   var allEvents=[],eventDays=[];
   var pending=CFG.CALENDAR_IDS.length*2;
   function done(){if(--pending<=0){buildCalGrid(eventDays);renderCalendar(allEvents)}}
@@ -2240,7 +2249,7 @@ function fetchCalendar(){
     .then(function(r){return r.json()}).then(function(d){
       if(d.items)d.items.forEach(function(ev){
         var s=ev.start.dateTime||ev.start.date;
-        var day=new Date(s).getDate();
+        var evd=eventDate(s);if(evd.getMonth()!==now.getMonth())return;var day=evd.getDate();
         if(eventDays.indexOf(day)===-1)eventDays.push(day);
         if(!window._eventTypes)window._eventTypes={};
         window._eventTypes[day]=ev.event_type||'general';
@@ -2256,19 +2265,22 @@ function fetchCalendar(){
   });
   // Also fetch family events from Supabase
   pending++;
-  fetch(CFG.SUPABASE_URL+'/rest/v1/family_events?select=*&event_date=gte.'+monthStart.split('T')[0]+'&event_date=lte.'+monthEnd.split('T')[0]+'&order=event_date.asc,event_time.asc',
+  fetch(CFG.SUPABASE_URL+'/rest/v1/family_events?select=*&event_date=gte.'+localDate(new Date(now.getFullYear(),now.getMonth(),1))+'&event_date=lte.'+listEnd+'&order=event_date.asc,event_time.asc',
     {headers:{'apikey':CFG.SUPABASE_ANON,'Authorization':'Bearer '+CFG.SUPABASE_ANON}})
   .then(function(r){return r.json()}).then(function(items){
     if(!items||!items.length){done();return;}
     items.forEach(function(ev){
-      var day=new Date(ev.event_date+'T12:00:00').getDate();
-      if(eventDays.indexOf(day)===-1)eventDays.push(day);
+      var evd=eventDate(ev.event_date);
+      if(evd.getMonth()===now.getMonth()){
+        var day=evd.getDate();
+        if(eventDays.indexOf(day)===-1)eventDays.push(day);
         if(!window._eventTypes)window._eventTypes={};
         window._eventTypes[day]=ev.event_type||'general';
+      }
       // Add today's events to the list
       var evDate=ev.event_date;
-      var todayStr=now.toISOString().split('T')[0];
-      var todayD=todayStr; var weekEnd=new Date(now.getTime()+7*86400000).toISOString().split('T')[0];
+      var todayStr=localDate(now);
+      var todayD=todayStr; var weekEnd=localDate(new Date(now.getTime()+7*86400000));
       if(evDate>=todayD && evDate<=weekEnd){
         var start=ev.all_day?ev.event_date:(ev.event_date+'T'+ev.event_time);
         allEvents.push({summary:ev.title,start:start,location:ev.person||'',calIndex:2,eventType:ev.event_type||'general',person:ev.person||''});
@@ -2283,7 +2295,7 @@ function renderCalendar(events){
   var c=document.getElementById('calendarEvents');
   if(!events||!events.length){c.innerHTML='<div style="font-size:13px;color:var(--tx3);padding:4px 0">Nothing this week</div>';return;}
   events.sort(function(a,b){return a.start>b.start?1:-1});
-  var today=new Date().toISOString().split('T')[0];
+  var today=localDate(new Date());
   var dayNames=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   var monthNames=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var lastDay='';
@@ -2295,7 +2307,7 @@ function renderCalendar(events){
       if(evDay===today) dayHeader='<div style="font-weight:600;font-size:13px;color:var(--greg);padding:8px 0 2px">Today</div>';
       else {
         var dd=new Date(evDay+'T12:00:00');
-        var tomorrow=new Date(new Date().getTime()+86400000).toISOString().split('T')[0];
+        var tomorrow=localDate(new Date(new Date().getTime()+86400000));
         var label=evDay===tomorrow?'Tomorrow':dayNames[dd.getDay()]+' '+monthNames[dd.getMonth()]+' '+dd.getDate();
         dayHeader='<div style="font-weight:500;font-size:12px;color:var(--tx-m);padding:10px 0 2px;border-top:1px solid var(--border2);margin-top:4px">'+label+'</div>';
       }
@@ -2747,7 +2759,7 @@ function buildGregSuggestions(){
   if(day === 5) s.push("It's Friday. Movie night?");
   
   // Calendar-aware — check today's events from Supabase
-  fetch(CFG.SUPABASE_URL+'/rest/v1/family_events?event_date=eq.'+now.toISOString().split('T')[0],
+  fetch(CFG.SUPABASE_URL+'/rest/v1/family_events?event_date=eq.'+localDate(now),
     {headers:{'apikey':CFG.SUPABASE_ANON,'Authorization':'Bearer '+CFG.SUPABASE_ANON}})
   .then(function(r){return r.json()}).then(function(events){
     if(events && events.length){
@@ -2924,7 +2936,7 @@ if (CFG.PLEXUS_URL && CFG.PLEXUS_KEY) {
 function openAddEventModal() {
   var modal = document.getElementById('eventModal');
   modal.classList.add('open');
-  document.getElementById('eventDate').value = new Date().toISOString().split('T')[0];
+  document.getElementById('eventDate').value = localDate(new Date());
   document.getElementById('eventTitle').value = '';
   document.getElementById('eventTime').value = '';
   setTimeout(function(){ document.getElementById('eventTitle').focus(); }, 100);
@@ -3007,165 +3019,7 @@ function printGroceryList() {
     printHtml += '<div class="item"><div class="checkbox"></div>' + item + '</div>';
   });
   
-  printHtml += '
-<script>
-// ═══ WALL GREG CONTEXT ENGINE ═══
-// GTIA v4: face-detected community switching
-(function(){
-  var COMMUNITY = {
-    david:'household', angela:'household', grammy:'household',
-    dwight:'kids', lilly:'kids'
-  };
-  var COLORS = {
-    angela:'#FBBF24', david:'#60A5FA', dwight:'#22C55E',
-    lilly:'#A78BFA', grammy:'#F472B6'
-  };
-  var currentPerson = null;
-  var currentCommunity = null;
-  var ambientTimer = null;
-  var AMBIENT_TIMEOUT = 120000;
-
-  function showEl(id, show) {
-    var el = document.getElementById(id);
-    if (!el) return;
-    el.style.transition = 'opacity 0.8s ease';
-    el.style.opacity = show ? '1' : '0';
-    el.style.pointerEvents = show ? 'auto' : 'none';
-    if (!show) setTimeout(function(){ if(el.style.opacity==='0') el.style.display='none'; }, 800);
-    else el.style.display = '';
-  }
-
-  function setGreeting(person) {
-    var el = document.getElementById('contextGreeting');
-    if (!el) return;
-    if (!person) { el.style.opacity = '0'; return; }
-    var hour = new Date().getHours();
-    var color = COLORS[person] || '#A8A29E';
-    var greetings = {
-      david: function(){ return hour<12?'Morning.':hour<17?'Afternoon.':'Evening.'; },
-      angela: function(){ return hour<12?'Good morning, Angela.':'Hey, Angela.'; },
-      dwight: function(){ return 'Hey Davy!'; },
-      lilly: function(){ return 'Hi Lilly! 🌸'; },
-      grammy: function(){ return hour<12?'Good morning.':'Hi there.'; }
-    };
-    var fn = greetings[person] || function(){ return 'Hello.'; };
-    el.innerHTML = '<span style="color:'+color+'">'+fn()+'</span>';
-    el.style.opacity = '1';
-    // Also set household/kids greeting
-    var hg = document.getElementById('householdGreeting');
-    if (hg) hg.innerHTML = '<span style="color:'+color+'">'+fn()+'</span>';
-    var kg = document.getElementById('kidsGreeting');
-    if (kg) kg.innerHTML = '<span style="color:'+color+'">'+fn()+'</span>';
-  }
-
-  function setAmbient() {
-    currentPerson = null;
-    currentCommunity = null;
-    document.body.classList.remove('community-household','community-kids');
-    document.body.classList.add('community-ambient');
-    showEl('communityHousehold', false);
-    showEl('communityKids', false);
-    var pl = document.getElementById('photoLayer');
-    if (pl) { pl.style.opacity = '1'; pl.style.display = ''; }
-    var nav = document.getElementById('navBar');
-    if (nav) { nav.style.opacity = '0.15'; nav.style.pointerEvents = 'auto'; }
-    setGreeting(null);
-    var hb = document.getElementById('heldCount');
-    if (hb) hb.style.display = 'none';
-  }
-
-  function setCommunity(person) {
-    if (!person) return setAmbient();
-    var community = COMMUNITY[person.toLowerCase()];
-    if (!community) return setAmbient();
-    currentPerson = person.toLowerCase();
-    currentCommunity = community;
-    if (ambientTimer) clearTimeout(ambientTimer);
-    ambientTimer = setTimeout(setAmbient, AMBIENT_TIMEOUT);
-    document.body.classList.remove('community-ambient','community-household','community-kids');
-    document.body.classList.add('community-'+community);
-    document.documentElement.style.setProperty('--person-color', COLORS[currentPerson]||'#A8A29E');
-    var nav = document.getElementById('navBar');
-    if (nav) { nav.style.opacity = '0'; nav.style.pointerEvents = 'none'; }
-    setGreeting(currentPerson);
-
-    if (community === 'household') {
-      showEl('communityHousehold', true);
-      showEl('communityKids', false);
-      if (currentPerson==='grammy') document.body.classList.add('grammy-mode');
-      else document.body.classList.remove('grammy-mode');
-      if (currentPerson==='david') {
-        var hb = document.getElementById('heldCount');
-        if (hb && typeof sbGet==='function') {
-          sbGet('ganglion_dispatch?status=eq.held_for_confirmation&select=id')
-            .then(function(rows){
-              var c = (rows||[]).length;
-              if(c>0){ hb.textContent=c+' held'; hb.style.display='block'; }
-              else hb.style.display='none';
-            });
-        }
-      }
-      if (typeof fetchCalendar==='function') fetchCalendar();
-      if (typeof fetchGrocery==='function') fetchGrocery();
-    } else if (community === 'kids') {
-      showEl('communityHousehold', false);
-      showEl('communityKids', true);
-      // Show the right kid view
-      var dv = document.getElementById('dwightView');
-      var lv = document.getElementById('lillyView');
-      if (dv) dv.style.display = currentPerson==='dwight' ? '' : 'none';
-      if (lv) lv.style.display = currentPerson==='lilly' ? '' : 'none';
-      if (typeof switchKid==='function') switchKid(currentPerson);
-      if (typeof fetchKidData==='function') fetchKidData();
-    }
-  }
-
-  function handleIdentity(data) {
-    if (!data || !data.person) return;
-    var person = data.person.toLowerCase();
-    if (person === currentPerson) {
-      if (ambientTimer) clearTimeout(ambientTimer);
-      ambientTimer = setTimeout(setAmbient, AMBIENT_TIMEOUT);
-      return;
-    }
-    setCommunity(person);
-  }
-
-  // Hook CORTEX WebSocket for face/voice identity events
-  function hookWs() {
-    if (typeof cortexWs !== 'undefined' && cortexWs) {
-      var orig = cortexWs.onmessage;
-      cortexWs.onmessage = function(event) {
-        try {
-          var msg = JSON.parse(event.data);
-          if (msg.type==='face_identity' || msg.type==='voice_id') handleIdentity(msg);
-        } catch(e){}
-        if (orig) orig.call(cortexWs, event);
-      };
-    } else {
-      setTimeout(hookWs, 2000);
-    }
-  }
-
-  // Manual override
-  window.openModeManual = function(mode) {
-    if (mode==='household') setCommunity('david');
-    else if (mode==='kids') setCommunity('dwight');
-  };
-  window.gregIdentify = function(person) { handleIdentity({person:person}); };
-  window.gregContext = {
-    setCommunity:setCommunity, setAmbient:setAmbient,
-    identify:handleIdentity,
-    getState:function(){ return {person:currentPerson,community:currentCommunity}; }
-  };
-
-  // Init
-  setAmbient();
-  hookWs();
-})();
-</script>
-
-</body></html>';
+  printHtml += '</body></html>';
   
   // Method 1: If on same LAN as printer, use Android print framework via GregBridge
   if (typeof Greg !== 'undefined' && Greg.printHtml) {
@@ -3862,6 +3716,163 @@ body.community-kids .photo-layer {
       });
     } catch(e){}
   }
+})();
+</script>
+
+<script>
+// ═══ WALL GREG CONTEXT ENGINE ═══
+// GTIA v4: face-detected community switching
+(function(){
+  var COMMUNITY = {
+    david:'household', angela:'household', grammy:'household',
+    dwight:'kids', lilly:'kids'
+  };
+  var COLORS = {
+    angela:'#FBBF24', david:'#60A5FA', dwight:'#22C55E',
+    lilly:'#A78BFA', grammy:'#F472B6'
+  };
+  var currentPerson = null;
+  var currentCommunity = null;
+  var ambientTimer = null;
+  var AMBIENT_TIMEOUT = 120000;
+
+  function showEl(id, show) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.style.transition = 'opacity 0.8s ease';
+    el.style.opacity = show ? '1' : '0';
+    el.style.pointerEvents = show ? 'auto' : 'none';
+    if (!show) setTimeout(function(){ if(el.style.opacity==='0') el.style.display='none'; }, 800);
+    else el.style.display = '';
+  }
+
+  function setGreeting(person) {
+    var el = document.getElementById('contextGreeting');
+    if (!el) return;
+    if (!person) { el.style.opacity = '0'; return; }
+    var hour = new Date().getHours();
+    var color = COLORS[person] || '#A8A29E';
+    var greetings = {
+      david: function(){ return hour<12?'Morning.':hour<17?'Afternoon.':'Evening.'; },
+      angela: function(){ return hour<12?'Good morning, Angela.':'Hey, Angela.'; },
+      dwight: function(){ return 'Hey Davy!'; },
+      lilly: function(){ return 'Hi Lilly! 🌸'; },
+      grammy: function(){ return hour<12?'Good morning.':'Hi there.'; }
+    };
+    var fn = greetings[person] || function(){ return 'Hello.'; };
+    el.innerHTML = '<span style="color:'+color+'">'+fn()+'</span>';
+    el.style.opacity = '1';
+    // Also set household/kids greeting
+    var hg = document.getElementById('householdGreeting');
+    if (hg) hg.innerHTML = '<span style="color:'+color+'">'+fn()+'</span>';
+    var kg = document.getElementById('kidsGreeting');
+    if (kg) kg.innerHTML = '<span style="color:'+color+'">'+fn()+'</span>';
+  }
+
+  function setAmbient() {
+    currentPerson = null;
+    currentCommunity = null;
+    document.body.classList.remove('community-household','community-kids');
+    document.body.classList.add('community-ambient');
+    showEl('communityHousehold', false);
+    showEl('communityKids', false);
+    var pl = document.getElementById('photoLayer');
+    if (pl) { pl.style.opacity = '1'; pl.style.display = ''; }
+    var nav = document.getElementById('navBar');
+    if (nav) { nav.style.opacity = '0.15'; nav.style.pointerEvents = 'auto'; }
+    setGreeting(null);
+    var hb = document.getElementById('heldCount');
+    if (hb) hb.style.display = 'none';
+  }
+
+  function setCommunity(person) {
+    if (!person) return setAmbient();
+    var community = COMMUNITY[person.toLowerCase()];
+    if (!community) return setAmbient();
+    currentPerson = person.toLowerCase();
+    currentCommunity = community;
+    if (ambientTimer) clearTimeout(ambientTimer);
+    ambientTimer = setTimeout(setAmbient, AMBIENT_TIMEOUT);
+    document.body.classList.remove('community-ambient','community-household','community-kids');
+    document.body.classList.add('community-'+community);
+    document.documentElement.style.setProperty('--person-color', COLORS[currentPerson]||'#A8A29E');
+    var nav = document.getElementById('navBar');
+    if (nav) { nav.style.opacity = '0'; nav.style.pointerEvents = 'none'; }
+    setGreeting(currentPerson);
+
+    if (community === 'household') {
+      showEl('communityHousehold', true);
+      showEl('communityKids', false);
+      if (currentPerson==='grammy') document.body.classList.add('grammy-mode');
+      else document.body.classList.remove('grammy-mode');
+      if (currentPerson==='david') {
+        var hb = document.getElementById('heldCount');
+        if (hb && typeof sbGet==='function') {
+          sbGet('ganglion_dispatch?status=eq.held_for_confirmation&select=id')
+            .then(function(rows){
+              var c = (rows||[]).length;
+              if(c>0){ hb.textContent=c+' held'; hb.style.display='block'; }
+              else hb.style.display='none';
+            });
+        }
+      }
+      if (typeof fetchCalendar==='function') fetchCalendar();
+      if (typeof fetchGrocery==='function') fetchGrocery();
+    } else if (community === 'kids') {
+      showEl('communityHousehold', false);
+      showEl('communityKids', true);
+      // Show the right kid view
+      var dv = document.getElementById('dwightView');
+      var lv = document.getElementById('lillyView');
+      if (dv) dv.style.display = currentPerson==='dwight' ? '' : 'none';
+      if (lv) lv.style.display = currentPerson==='lilly' ? '' : 'none';
+      if (typeof switchKid==='function') switchKid(currentPerson);
+      if (typeof fetchKidData==='function') fetchKidData();
+    }
+  }
+
+  function handleIdentity(data) {
+    if (!data || !data.person) return;
+    var person = data.person.toLowerCase();
+    if (person === currentPerson) {
+      if (ambientTimer) clearTimeout(ambientTimer);
+      ambientTimer = setTimeout(setAmbient, AMBIENT_TIMEOUT);
+      return;
+    }
+    setCommunity(person);
+  }
+
+  // Hook CORTEX WebSocket for face/voice identity events
+  function hookWs() {
+    if (typeof cortexWs !== 'undefined' && cortexWs) {
+      var orig = cortexWs.onmessage;
+      cortexWs.onmessage = function(event) {
+        try {
+          var msg = JSON.parse(event.data);
+          if (msg.type==='face_identity' || msg.type==='voice_id') handleIdentity(msg);
+        } catch(e){}
+        if (orig) orig.call(cortexWs, event);
+      };
+    } else {
+      setTimeout(hookWs, 2000);
+    }
+  }
+
+  // Manual override
+  window.openModeManual = function(mode) {
+    if (mode==='household') setCommunity('david');
+    else if (mode==='kids') setCommunity('dwight');
+  };
+  window.gregIdentify = function(person) { handleIdentity({person:person}); };
+  window.gregContext = {
+    setCommunity:setCommunity, setAmbient:setAmbient,
+    identify:handleIdentity,
+    getState:function(){ return {person:currentPerson,community:currentCommunity}; }
+  };
+
+  // Init
+  setAmbient();
+  hookWs();
 })();
 </script>
 

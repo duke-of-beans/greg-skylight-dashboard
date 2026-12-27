@@ -1,0 +1,12 @@
+name: page-check
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  scripts-parse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/check-page.mjs
