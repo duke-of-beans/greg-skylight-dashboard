@@ -51,8 +51,12 @@ var WHO = { dad: 'Dad', david: 'David', kids: 'Kids', family: 'Family' };
 
   // ── Data ──────────────────────────────────────────────────
   function fetchHome() {
-    return get(set.sentinel + '/v1/wall/home', 40000).then(function (h) { home = h; online.home = true; save('home', h); draw(); }, function () { online.home = false; draw(); });
+    return get(set.sentinel + '/v1/wall/home', 40000).then(function (h) { home = h; online.home = true; save('home', h); draw(); }, function () {
+      // Sentinel may only be restarting: look again soon, not in two minutes.
+      online.home = false; clearTimeout(retry); if (!window.__still) retry = setTimeout(fetchHome, 15000); draw();
+    });
   }
+  var retry = null;
   function changeHome(body) { return get(set.sentinel + '/v1/wall/home', 12000, { method: 'POST', body: JSON.stringify(body) }).then(function (r) { fetchHome(); return r; }); }
   // What Greg adds by voice still lands in family_events; show it beside the calendars.
   function fetchAdded() {
@@ -143,7 +147,7 @@ var WHO = { dad: 'Dad', david: 'David', kids: 'Kids', family: 'Family' };
     if (next) {
       var start = Wall.when(next.start), lead = sameDay ? 'Next for ' + WHO[next.who] + ', ' + Wall.until(next, now) : 'Nothing more today. Tomorrow for ' + WHO[next.who];
       if (next.who === 'family') lead = sameDay ? 'Next, ' + Wall.until(next, now) : 'Nothing more today. Tomorrow';
-      h = '<span class="' + next.who + 'c" style="font-size:30px;font-weight:600">' + lead + '</span><span class="t' + (next.title.length > 24 ? ' long' : '') + '">' + esc(next.title) + '</span><span class="d">' + ic('cal', 34) + '<span class="clip">' + Wall.clockAp(start) + (detail(next) ? '. ' + esc(detail(next)) : '') + '</span></span>';
+      h = '<span class="' + next.who + 'c" style="font-size:30px;font-weight:600">' + lead + '</span><span class="t' + (next.title.length > 34 ? ' long' : next.title.length > 13 ? ' mid' : '') + '">' + esc(next.title) + '</span><span class="d">' + ic('cal', 34) + '<span class="clip3">' + Wall.clockAp(start) + (detail(next) ? '. ' + esc(detail(next)) : '') + '</span></span>';
     } else {
       h = '<span style="font-size:30px;font-weight:600;color:var(--tx2)">' + (now.getHours() >= 17 ? 'This evening' : 'Today') + '</span><span class="t">Nothing scheduled</span><span class="d">' + ic('check', 34) + 'The day is open.</span>';
       if (online.home === false && !(home.events || []).length) h = '<span style="font-size:30px;font-weight:600;color:var(--tx2)">Calendar</span><span class="t long">Waiting for the calendar</span><span class="d">' + ic('wifi', 34) + 'It will appear here by itself.</span>';

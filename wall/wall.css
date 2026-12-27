@@ -29,24 +29,29 @@ h1,h2,p{margin:0}
 #photo .shot{background-size:cover;background-position:center 30%;opacity:0;transition:opacity 1.6s ease}
 #photo .shot.on{opacity:1}
 .veil{position:absolute;left:0;right:0;pointer-events:none;transition:opacity .5s}
-#home .veil.top{top:0;height:220px;background:linear-gradient(to bottom,rgba(var(--bgr),.9) 45%,rgba(var(--bgr),0))}
-#home .veil.low{bottom:0;height:600px;background:linear-gradient(to top,var(--bg) 46%,rgba(var(--bgr),.92) 70%,rgba(var(--bgr),0))}
+/* Faces are never behind words: the photo has its own side and only its edge fades. */
+#home #photo{left:470px;height:478px;bottom:auto}#home.list #photo{left:0;right:auto;width:560px;height:624px}
+#home .veil.top{left:470px;top:0;height:478px;background:linear-gradient(to right,var(--bg) 0,rgba(var(--bgr),.9) 16%,rgba(var(--bgr),0) 38%),linear-gradient(to top,var(--bg) 0,rgba(var(--bgr),0) 20%)}
+#home .veil.low{display:none}
 #home .part{transition:opacity .45s}
 #home.list .next-part,#home:not(.list) .list-part{opacity:0;pointer-events:none;visibility:hidden}
-#gear{position:absolute;right:28px;top:20px;width:60px;height:60px;display:flex;align-items:center;justify-content:center;color:var(--tx2);z-index:3}
-.next-part.head{position:absolute;left:44px;right:104px;top:26px;display:flex;align-items:center;gap:28px}
+#gear{position:absolute;right:32px;top:36px;width:60px;height:60px;display:flex;align-items:center;justify-content:center;color:var(--tx2);z-index:3}
+.next-part.head{position:absolute;left:44px;right:104px;top:20px;display:flex;align-items:center;gap:28px}
 .big-clock{font-size:92px;font-weight:600;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.headline{position:absolute;left:44px;right:44px;top:226px;display:flex;flex-direction:column;gap:8px;text-align:left}
-.headline .t{font-weight:600;line-height:1.03;letter-spacing:-.035em;font-size:96px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.headline .t.long{font-size:66px}
-.headline .d{display:flex;align-items:center;gap:14px;font-size:32px}
-.coming{position:absolute;left:44px;right:44px;top:470px;display:flex;gap:22px}
+.headline{position:absolute;left:44px;width:660px;top:168px;height:292px;justify-content:center;display:flex;flex-direction:column;gap:8px;text-align:left}
+.headline .t{font-weight:600;line-height:1.09;letter-spacing:-.035em;font-size:92px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:.09em;margin-bottom:-.05em;max-width:650px}
+.headline .t.mid{font-size:68px}.headline .t.long{font-size:54px}
+.headline .d{display:flex;align-items:flex-start;gap:14px;font-size:30px;line-height:1.25;max-width:650px}
+#home .wx{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:32px;font-weight:500}
+#home .wx:not(:empty),#gear{background:rgba(var(--bgr),.82);border-radius:100px}
+#home .wx:not(:empty){height:60px;padding:0 24px 0 18px}
+.coming{position:absolute;left:44px;right:44px;top:490px;display:flex;gap:22px}
 .coming>button{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;border-left:1px solid var(--line);padding-left:20px}
 .clip2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .clip3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .clip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .list-part.side{position:absolute;left:0;top:0;width:560px;height:624px;display:flex;align-items:flex-end}
-.list-part.side::before{content:"";position:absolute;inset:180px 0 0;background:linear-gradient(to top,rgba(var(--bgr),.95) 60%,rgba(var(--bgr),0))}
+.list-part.side::before{content:"";position:absolute;inset:300px 0 0;background:linear-gradient(to top,rgba(var(--bgr),.97) 74%,rgba(var(--bgr),0))}
 .list-part.side>div{position:relative;padding:0 24px 14px 44px}
 .list-part.today{position:absolute;left:560px;top:0;right:0;height:624px;background:var(--bg);padding:26px 96px 0 40px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
 .lrow{display:flex;align-items:center;gap:16px;font-size:26px;width:100%;padding:9px 0;border-bottom:1px solid var(--line)}
