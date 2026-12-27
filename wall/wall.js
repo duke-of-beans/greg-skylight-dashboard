@@ -66,7 +66,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   var WMO = [[0, 'clear', 'sun'], [2, 'mostly clear', 'sun'], [3, 'cloudy', 'cloud'], [48, 'foggy', 'fog'], [67, 'rainy', 'rain'], [77, 'snowy', 'cloud'], [82, 'showers', 'rain'], [86, 'snowy', 'cloud'], [99, 'stormy', 'rain']];
   function sky(code) { return WMO.filter(function (w) { return code <= w[0]; })[0] || WMO[0]; }
   function fetchWeather() {
-    get('https://api.open-meteo.com/v1/forecast?latitude=' + CFG.LAT + '&longitude=' + CFG.LON + '&current=temperature_2m,weather_code&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&temperature_unit=fahrenheit&timezone=America%2FLos_Angeles&forecast_days=2').then(function (d) {
+    // A bedroom tablet can be too old to trust the weather site, so Sentinel asks for it.
+    (ROOM ? ask('weather') : get('https://api.open-meteo.com/v1/forecast?latitude=' + CFG.LAT + '&longitude=' + CFG.LON + '&current=temperature_2m,weather_code&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&temperature_unit=fahrenheit&timezone=America%2FLos_Angeles&forecast_days=2')).then(function (d) {
       var k = sky(d.current.weather_code), y = d.daily;
       wx = { t: Math.round(d.current.temperature_2m), word: k[1], icon: k[2], rise: y.sunrise[0].slice(11, 16), set: y.sunset[0].slice(11, 16), at: Date.now(),
         days: [0, 1].map(function (i) { var w = sky(y.weather_code[i]); return { hi: Math.round(y.temperature_2m_max[i]), lo: Math.round(y.temperature_2m_min[i]), rain: y.precipitation_probability_max[i] || 0, word: w[1], icon: w[2] }; }) };
