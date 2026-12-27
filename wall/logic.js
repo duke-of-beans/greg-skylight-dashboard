@@ -99,11 +99,6 @@ var Wall = (function () {
     for (var y = years; y >= years - 1 && y > 0; y--) if (Math.abs(new Date(now.getFullYear() - y, now.getMonth(), now.getDate(), 12) - d) < 3.5 * 24 * HOUR) return y;
     return 0;
   }
-  function whenTaken(taken, now) {
-    if (!taken) return '';
-    var y = yearsAgo(taken, now), d = new Date(taken);
-    return y ? 'This week, ' + (y === 1 ? 'a year ago' : y + ' years ago') : MONTHS[d.getMonth()] + ' ' + d.getFullYear();
-  }
   // Shuffled, with this week in other years coming round about every fifth picture.
   function albumOrder(photos, now, random) {
     var rest = photos.slice();
@@ -126,7 +121,7 @@ var Wall = (function () {
     return +(m[2] || m[1]) * (/^h/i.test(m[3]) ? 60 : 1);
   }
 
-  return { yearsAgo: yearsAgo, whenTaken: whenTaken, albumOrder: albumOrder, countdowns: countdowns, stepMinutes: stepMinutes, DAYS: DAYS, MONTHS: MONTHS, dayKey: dayKey, addDays: addDays, when: when, clock: clock, clockAp: clockAp, dayPhrase: dayPhrase,
+  return { yearsAgo: yearsAgo, albumOrder: albumOrder, countdowns: countdowns, stepMinutes: stepMinutes, DAYS: DAYS, MONTHS: MONTHS, dayKey: dayKey, addDays: addDays, when: when, clock: clock, clockAp: clockAp, dayPhrase: dayPhrase,
     monthDay: monthDay, onDay: onDay, eventsOn: eventsOn, isAhead: isAhead, nextEvent: nextEvent, until: until, homeMode: homeMode,
     following: following, label: label, inWindow: inWindow, look: look, routineNow: routineNow, two: two };
 })();
