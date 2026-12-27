@@ -582,8 +582,12 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   }
   var APPS = [['com.google.android.youtube', 'YouTube'], ['com.netflix.mediaclient', 'Netflix'], ['com.disney.disneyplus', 'Disney+'], ['com.amazon.avod.thirdpartyclient', 'Prime Video'], ['com.cbs.app', 'Paramount+'], ['com.peacocktv.peacockandroid', 'Peacock'], ['com.tubitv', 'Tubi'], ['tv.pluto.android', 'Pluto TV'], ['com.tribtv.ktla2', 'KTLA'], ['com.google.android.apps.youtube.kids', 'YouTube Kids']];
   var LISTEN = [['com.amazon.kindle', 'Kindle'], ['com.google.android.apps.maps', 'Maps']], icons = {};
-  function appIcon(pkg) { if (icons[pkg] === undefined) { icons[pkg] = ''; if (bridge('getAppIcon')) try { icons[pkg] = Greg.getAppIcon(pkg) || ''; } catch (e) {} } return icons[pkg] ? '<img alt="" src="data:image/png;base64,' + icons[pkg] + '" style="width:52px;height:52px;border-radius:12px">' : ''; }
-  function app(a) { return '<button class="card" data-app="' + a[0] + '" style="flex:1;height:118px;border-width:1px;flex-direction:row;font-size:' + (a[1].length > 10 ? 23 : 26) + 'px;font-weight:600;text-align:left">' + appIcon(a[0]) + a[1] + '</button>'; }
+  // The bedroom tablet is Amazon's: some apps go by another name there, and some are only a web page.
+  var HERE = { 'com.amazon.avod.thirdpartyclient': 'com.amazon.avod', 'com.google.android.youtube': 'https://m.youtube.com', 'com.google.android.apps.maps': 'https://www.google.com/maps' };
+  function onThis(pkg) { return ROOM && HERE[pkg] && !(bridge('hasApp') && Greg.hasApp(pkg)) ? HERE[pkg] : pkg; }
+  function toGet(pkg) { pkg = onThis(pkg); return ROOM && bridge('hasApp') && !/^https/.test(pkg) && !Greg.hasApp(pkg); }
+  function appIcon(pkg) { pkg = onThis(pkg); if (/^https/.test(pkg)) pkg = 'com.amazon.cloud9'; if (icons[pkg] === undefined) { icons[pkg] = ''; if (bridge('getAppIcon')) try { icons[pkg] = Greg.getAppIcon(pkg) || ''; } catch (e) {} } return icons[pkg] ? '<img alt="" src="data:image/png;base64,' + icons[pkg] + '" style="width:52px;height:52px;border-radius:12px">' : ''; }
+  function app(a) { return '<button class="card" data-app="' + a[0] + '" style="flex:1;height:118px;border-width:1px;flex-direction:row;font-size:' + (a[1].length > 10 ? 23 : 26) + 'px;font-weight:600;text-align:left">' + appIcon(a[0]) + (toGet(a[0]) ? '<span>' + a[1] + '<br><span style="font-size:18px;font-weight:400;color:var(--tx2)">Get it</span></span>' : a[1]) + '</button>'; }
   function kidIcon(t) { t = t.toLowerCase(); return /dress|pj|shirt/.test(t) ? 'shirt' : /teeth|brush/.test(t) ? 'brush' : /breakfast|eat/.test(t) ? 'bowl' : /backpack|bag/.test(t) ? 'bag' : /homework|book|story|read/.test(t) ? 'book' : /snack/.test(t) ? 'apple' : 'star'; }
 
   var PAGES = {
@@ -632,9 +636,11 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
       return h;
     },
     entertainment: function () {
+      // The Music page plays in the kitchen, so in the bedroom Music is this tablet's own.
+      function MUSIC() { return bridge('hasApp') && Greg.hasApp('com.spotify.music') ? 'com.spotify.music' : 'com.amazon.mp3'; }
       var on = tv && !tv.error && tv.tv_on, line = !tv || tv.error ? 'Not connected' : on && tv.is_playing_content ? 'Playing ' + esc(tv.app) : on ? 'On' + (tv.app ? ', ' + esc(tv.app) + ' was last' : '') : 'Off';
       return '<section style="position:absolute;left:44px;right:44px;top:116px"><h2>Watch here</h2><div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin-top:12px">' + APPS.map(app).join('') + '</div></section>'
-        + '<section style="position:absolute;left:44px;top:446px;width:720px"><h2>Listen, read, look up</h2><div style="display:flex;gap:16px;margin-top:12px"><button class="card" data-go="music" style="flex:1;height:118px;border-width:1px;flex-direction:row;font-size:26px;font-weight:600">' + ic('music', 44, 'color:var(--gregtx)') + 'Music</button>' + LISTEN.map(app).join('') + '</div></section>'
+        + '<section style="position:absolute;left:44px;top:446px;width:720px"><h2>Listen, read, look up</h2><div style="display:flex;gap:16px;margin-top:12px"><button class="card" ' + (ROOM ? 'data-app="' + MUSIC() + '"' : 'data-go="music"') + ' style="flex:1;height:118px;border-width:1px;flex-direction:row;font-size:26px;font-weight:600">' + ic('music', 44, 'color:var(--gregtx)') + 'Music</button>' + LISTEN.map(app).join('') + '</div></section>'
         + '<section style="position:absolute;left:804px;top:446px;width:432px"><h2>On the TV</h2><button class="panel" data-go="tv" style="margin-top:12px;width:100%;height:118px;display:flex;align-items:center;gap:22px">' + ic('tv', 44) + '<div style="min-width:0"><div style="font-size:28px;font-weight:600">Living room</div><div class="clip" style="font-size:22px;color:var(--tx2)">' + line + '</div></div></button></section>'
         + '<div style="position:absolute;left:44px;right:44px;top:622px;font-size:22px;color:var(--tx2)">To come back here, press the round button that floats on the screen.</div>';
     },
@@ -750,7 +756,11 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   var toastT = null, undo = null;
   function toast(text, fn) { undo = fn || null; $('toast').innerHTML = '<span>' + esc(text) + '</span>' + (fn ? '<button data-do="undo">Undo</button>' : ''); $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { $('toast').classList.remove('on'); }, 6000); }
   function change(k, v) { set[k] = v; save('settings', set); draw(); if (k === 'names') changeHome({ settings: { names: v } }).catch(function () {}); }
-  function openApp(pkg) { if (bridge('launchApp')) Greg.launchApp(pkg); else toast('Apps open on the wall itself.'); }
+  function openApp(pkg) {
+    pkg = onThis(pkg);
+    if (!bridge('launchApp')) return toast(ROOM ? 'This tablet needs its update before it can open apps.' : 'Apps open on the wall itself.');
+    if (/^https/.test(pkg)) Greg.launchUrl(pkg); else { if (toGet(pkg)) toast('Not on this tablet yet. Opening the Appstore.'); Greg.launchApp(pkg); }
+  }
   function find(name, id) { return lists[name].filter(function (i) { return i.id === id; })[0]; }
 
   var DO = {
