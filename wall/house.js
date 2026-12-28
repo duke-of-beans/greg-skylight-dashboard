@@ -161,7 +161,7 @@
       + plain('Kitchen', 554, 358, 297, 230, '<span class="here">' + (ROOM ? ic('tv', 26) + 'Wall screen' : ic('house', 26) + 'You are here') + '</span>')
       + door(407, 0, 71) + door(260, 249, 91) + door(243, 274) + door(271, 473, 44) + door(339, 397) + door(455, 407) + door(480, 588, 63)
       + '<span class="dn" style="' + pc(407, 12) + '">Porch</span><span class="dn" style="' + pc(459, 550) + '">Front door</span>'
-      + '</div><section class="side">' + side() + goodnight('height:104px;flex-wrap:wrap;align-content:center;padding:0 10px', true) + '</section></div>';
+      + '</div><section class="mapside">' + side() + goodnight('height:104px;flex-wrap:wrap;align-content:center;padding:0 10px', true) + '</section></div>';
   };
 
   // ── Watch: which screen, then what ────────────────────────

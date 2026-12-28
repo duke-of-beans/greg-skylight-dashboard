@@ -188,5 +188,5 @@ body{--wallc:#14181D}body:not([data-look="daylight"]){--wallc:#8A97A8}
 .door{position:absolute;background:var(--bg);pointer-events:none}.door.flat{height:8px;margin-top:-4px}.door.tall{width:8px;margin-left:-4px}
 .rm.porch{padding-top:38px}.rm.hall.on{box-shadow:none;background:var(--dadbg)}.here.low{position:absolute;left:16px;bottom:16px}
 .dn{position:absolute;white-space:nowrap;font-size:18px;color:var(--tx2);pointer-events:none}
-.side{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}.side .card{flex:1;min-height:0;width:100%;border-width:1px;font-size:24px;font-weight:600;flex-direction:row;gap:12px}.side .card.big{flex:1.5;font-size:30px}
-.side .two{flex:1;min-height:0;display:flex;gap:14px}.side .two .card{height:100%;width:0;min-width:0;padding:0;gap:6px;font-size:20px}.side .two .ic{width:26px!important;height:26px!important}.side .grow{flex:1.6;min-height:0;font-size:24px}
+.mapside{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}.mapside .card{flex:1;min-height:0;width:100%;border-width:1px;font-size:24px;font-weight:600;flex-direction:row;gap:12px}.mapside .card.big{flex:1.5;font-size:30px}
+.mapside .two{flex:1;min-height:0;display:flex;gap:14px}.mapside .two .card{height:100%;width:0;min-width:0;padding:0;gap:6px;font-size:20px}.mapside .two .ic{width:26px!important;height:26px!important}.mapside .grow{flex:1.6;min-height:0;font-size:24px}
