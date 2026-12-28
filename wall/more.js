@@ -29,12 +29,38 @@
   };
 
   // ── Cookbook ──────────────────────────────────────────────
-  TITLES.cookbook = 'Cookbook';
-  var ideas = null, ideaAsk = { have: '', feel: '' }, busy = '';
+  // David's own recipes. Finding one takes a word typed, a kind tapped, or "Greg, show me the brisket recipe".
+  TITLES.cookbook = 'Recipes';
+  var ideas = null, ideaAsk = { have: '', feel: '' }, busy = '', find = { text: '', kind: '' };
+  var KIND = [['Dinner', 'pot'], ['Sides', 'bowl'], ['Sauces and rubs', 'drop'], ['Sweets', 'cookie'], ['Bread and dough', 'loaf'], ['Snacks', 'star'], ['Pickles', 'jar'], ['Breakfast', 'sun']];
+  function glyph(k) { var f = KIND.filter(function (x) { return x[0] === k; })[0]; return f ? f[1] : 'pot'; }
+  function plainText(s) { s = s.toLowerCase(); return s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f'’]/g, '') : s; }
+  function fits(x) {
+    if (find.kind && x.category !== find.kind) return false;
+    var hay = plainText(x.name + ' ' + (x.cuisine || '') + ' ' + x.category + ' ' + x.ingredients.join(' '));
+    return plainText(find.text).split(/\s+/).every(function (w) { return !w || hay.indexOf(w) > -1; });
+  }
+  function shown() { return W.recipes().filter(fits).sort(function (a, b) { return (b.times_made || 0) - (a.times_made || 0) || (a.name < b.name ? -1 : 1); }); }
+  function cards() {
+    var r = shown();
+    return r.map(function (x) { return '<button class="card dish" data-x="recipe:' + x.id + '">' + ic(glyph(x.category), 34, 'color:var(--dadtx)') + '<span class="clip2">' + esc(x.name) + '</span>' + (x.cook_time && x.cook_time.length < 16 ? '<small>' + esc(x.cook_time) + '</small>' : '') + '</button>'; }).join('')
+      || '<div class="empty" style="grid-column:1/-1">' + (W.recipes().length ? 'Nothing by that name. Ask Greg for ideas instead.' : 'The cookbook is on its way.') + '</div>';
+  }
+  W.OPEN.cookbook = function () { W.fetchRecipes(); };
   PAGES.cookbook = function () {
-    var r = W.recipes();
-    return '<section style="position:absolute;left:44px;right:44px;top:112px"><button class="panel" data-x="ideas" style="width:100%;display:flex;align-items:center;gap:22px;border-color:var(--greg);background:var(--gregbg)">' + ic('greg', 44, 'color:var(--gregtx)') + '<span><span style="font-size:30px;font-weight:600">What could I make?</span><br><span style="color:var(--tx2)">Say what is in the kitchen and Greg thinks of three dinners.</span></span></button>'
-      + '<div class="scroll" style="height:452px;margin-top:20px"><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">' + (r.map(function (x) { return '<button class="card" data-x="recipe:' + x.id + '" style="height:168px;align-items:flex-start;text-align:left;padding:22px 24px">' + ic('pot', 38, 'color:var(--dadtx)') + '<span class="clip2" style="font-size:28px;font-weight:600;line-height:1.15">' + esc(x.name) + '</span><span style="font-size:21px;color:var(--tx2)">' + esc([x.cook_time, x.times_made ? 'made ' + x.times_made + (x.times_made === 1 ? ' time' : ' times') : 'new'].filter(Boolean).join(', ')) + '</span></button>'; }).join('') || '<div class="empty">No recipes yet. Ask Greg for an idea and save it.</div>') + '</div></div></section>';
+    var have = {}; W.recipes().forEach(function (x) { have[x.category] = 1; });
+    setTimeout(function () { var b = $('dishes'); if (b) W.put(b, cards()); }, 0);
+    return '<section style="position:absolute;left:44px;right:44px;top:104px;bottom:0"><div style="display:flex;gap:14px"><input class="field" id="find" type="search" autocomplete="off" maxlength="40" aria-label="Find a recipe" placeholder="Find a dish or an ingredient" style="flex:1"><button class="pill greg" data-x="ideas" style="flex:none;border-color:var(--greg);background:var(--gregbg)">' + ic('greg', 30, 'color:var(--gregtx)') + 'What could I make?</button></div>'
+      + '<div class="kinds">' + KIND.filter(function (k) { return have[k[0]]; }).map(function (k) { return '<button class="soft' + (find.kind === k[0] ? ' on' : '') + '" data-x="kind:' + k[0] + '">' + ic(k[1], 24) + ({ 'Sauces and rubs': 'Sauces', 'Bread and dough': 'Bread' }[k[0]] || k[0]) + '</button>'; }).join('') + '</div><div class="scroll" id="dishes"></div></section>';
+  };
+  document.addEventListener('input', function (e) { if (e.target.id === 'find') { find.text = e.target.value; W.put($('dishes'), cards()); $('dishes').scrollTop = 0; } });
+  X.kind = function (k) { find.kind = find.kind === k ? '' : k; W.draw(); keepText(); };
+  function keepText() { var f = $('find'); if (f) f.value = find.text; }
+  // What Greg opens by voice: one dish, or the cookbook narrowed to what was asked.
+  W.openRecipe = function (c) {
+    find = { text: c.find || '', kind: '' };
+    W.go('cookbook'); keepText();
+    if (c.id) W.fetchRecipes().then(function () { X.recipe(c.id); });
   };
   X.ideas = function () { ideas = null; W.sheet(ideaSheet); };
   function ideaSheet() {
@@ -53,22 +79,32 @@
   var dish = null, need = {};
   X.idea = function (i) { openDish(ideas[+i]); };
   X.recipe = function (id) { openDish(W.recipes().filter(function (r) { return r.id === id; })[0]); };
-  function openDish(r) { if (!r) return; dish = r; need = {}; W.sheet(dishSheet); }
-  function dishSheet() {
-    var n = Object.keys(need).length;
-    return W.sheetHead(esc(dish.name)) + '<div style="display:flex;gap:30px"><div style="width:380px;flex:none"><h2>Tap what you need to buy</h2>' + dish.ingredients.map(function (t, i) { return '<button class="row' + (need[i] ? ' want' : '') + '" data-x="need:' + i + '" style="min-height:50px;font-size:25px"><span class="box" style="' + (need[i] ? 'background:var(--greg);border-color:var(--greg);color:#fff' : '') + '">' + (need[i] ? ic('basket', 24) : '') + '</span><span class="clip">' + esc(t) + '</span></button>'; }).join('') + '</div><div style="min-width:0;flex:1"><h2>' + esc(dish.cook_time || 'How') + '</h2>' + dish.steps.map(function (t, i) { return '<p style="display:flex;gap:14px;margin-top:10px;font-size:25px"><b style="font-weight:600;color:var(--tx3)">' + (i + 1) + '</b><span>' + esc(t) + '</span></p>'; }).join('') + '</div></div>'
-      + '<div style="display:flex;gap:12px;margin-top:24px;flex-wrap:wrap">' + (n ? '<button class="pill go" data-x="buy">' + ic('basket') + 'Put ' + n + ' on the list</button>' : '<button class="pill go" data-x="cook">' + ic('pot') + 'Cook this</button>') + '<button class="pill" data-x="tonight">Have this tonight</button>' + (dish.id ? '<button class="pill" data-x="forget">Remove</button>' : '<button class="pill" data-x="keep">' + ic('book') + 'Save it</button>') + '</div>';
-  }
-  X.need = function (i) { if (need[i]) delete need[i]; else need[i] = 1; W.redrawSheet(); };
-  X.buy = function () { W.addTo('shopping', Object.keys(need).map(function (i) { return dish.ingredients[i]; })); need = {}; W.redrawSheet(); };
-  X.tonight = function () { W.addTo('dinner', dish.name, true); W.closeSheet(); W.toast(dish.name + ' tonight'); };
-  X.keep = function () { W.act('recipe_save', { recipe: dish }).then(function (r) { dish = r[0]; W.redrawSheet(); W.fetchHouse(); W.toast('Saved in the cookbook'); }, function (e) { W.toast(W.why(e)); }); };
-  X.forget = function () { var r = dish; W.closeSheet(); W.act('recipe_remove', { id: r.id }).then(function () { W.fetchHouse(); W.toast(r.name + ' removed', function () { W.act('recipe_save', { recipe: r }).then(W.fetchHouse); }); }, function (e) { W.toast(W.why(e)); }); };
+  function openDish(r) { if (!r) return; dish = r; need = {}; TITLES.dish = esc(r.name); W.closeSheet(); if (document.activeElement) document.activeElement.blur(); W.go('dish'); }
+  function isPart(s) { return /:$/.test(s) && s.length < 60; }
+  PAGES.dish = function () {
+    if (!dish) return '';
+    var n = Object.keys(need).length, k = 0;
+    return '<div style="position:absolute;left:44px;right:44px;top:104px;bottom:20px;display:flex;flex-direction:column;gap:16px"><div style="flex:1;min-height:0;display:flex;gap:36px"><div class="scroll" style="width:440px;flex:none">'
+      + (dish.notes ? '<p style="font-size:22px;color:var(--tx2);margin-bottom:12px">' + esc(dish.notes) + '</p>' : '')
+      + dish.ingredients.map(function (t, i) { return isPart(t) ? '<h2 style="margin:16px 0 4px">' + esc(t.slice(0, -1)) + '</h2>' : '<button class="row ing' + (need[i] ? ' want' : '') + '" data-x="need:' + i + '" aria-pressed="' + !!need[i] + '"><span class="box"' + (need[i] ? ' style="background:var(--greg);border-color:var(--greg);color:#fff"' : '') + '>' + (need[i] ? ic('basket', 22) : '') + '</span><span>' + esc(t) + '</span></button>'; }).join('')
+      + '</div><div class="scroll" style="flex:1;min-width:0">' + (dish.cook_time ? '<div style="display:flex;align-items:center;gap:10px;font-size:23px;color:var(--tx2);margin-bottom:8px">' + ic('clock', 26) + esc(dish.cook_time) + '</div>' : '')
+      + dish.steps.map(function (t) { return isPart(t) ? '<h2 style="margin:16px 0 4px">' + esc(t.slice(0, -1)) + '</h2>' : '<p class="how"><b>' + (++k) + '</b><span>' + esc(t) + '</span></p>'; }).join('') + '</div></div>'
+      + '<div style="display:flex;gap:12px;flex:none">' + (n ? '<button class="pill go" data-x="buy">' + ic('basket') + 'Put ' + n + ' on the list</button>' : '<button class="pill go" data-x="cook">' + ic('pot') + 'Cook this</button>')
+      + '<button class="pill" data-x="tonight">Have this tonight</button>' + (dish.id ? '' : '<button class="pill" data-x="keep">' + ic('book') + 'Save it</button>') + (n ? '' : '<span style="align-self:center;font-size:21px;color:var(--tx2)">Tap what you need to buy</span>')
+      + '<button class="pill" data-go="cookbook" style="margin-left:auto">All recipes</button>' + (dish.id ? '<button class="pill" data-x="forget">Remove</button>' : '') + '</div></div>';
+  };
+  X.need = function (i) { if (need[i]) delete need[i]; else need[i] = 1; W.draw(); };
+  X.buy = function () { W.addTo('shopping', Object.keys(need).map(function (i) { return thing(dish.ingredients[i]); })); need = {}; W.draw(); };
+  // "1/2 cup heavy cream, cold" is "heavy cream" on a shopping list.
+  function thing(s) { return s.replace(/\(.*?\)/g, '').replace(/,.*$/, '').replace(/^\s*(about\s+)?[\d\/.\s-]+(to\s+[\d\/.\s]+)?/i, '').replace(/^(cups?|tbsp|tablespoons?|tsp|teaspoons?|oz|ounces?|lbs?|pounds?|g|kg|ml|quarts?|pints?|cans?|cloves?|sprigs?|pinch(es)?|dash|handful|package|bunch(es)?|sticks?)\b\.?\s*(of\s+)?/i, '').trim() || s; }
+  X.tonight = function () { W.addTo('dinner', dish.name, true); W.toast(dish.name + ' tonight'); };
+  X.keep = function () { W.act('recipe_save', { recipe: dish }).then(function (r) { dish = r[0]; W.draw(); W.fetchRecipes(); W.toast('Saved in your recipes'); }, function (e) { W.toast(W.why(e)); }); };
+  X.forget = function () { var r = dish; W.go('cookbook'); W.act('recipe_remove', { id: r.id }).then(function () { W.fetchRecipes(); W.toast(r.name + ' removed', function () { W.act('recipe_save', { recipe: r }).then(W.fetchRecipes); }); }, function (e) { W.toast(W.why(e)); }); };
 
   // Cooking: one step at a time, readable from the stove.
   var at = 0;
-  X.cook = function () { at = 0; W.closeSheet(); window.gregDisplay.show({ kind: 'generated', title: dish.name, html: ' ', timeout_s: 0, stay: 90 }); cookStep(); };
-  X.cookto = function (n) { at = +n; if (at >= dish.steps.length) { window.gregDisplay.close(); if (dish.id) W.act('recipe_made', { id: dish.id }).then(W.fetchHouse, function () {}); W.toast('Enjoy it'); return; } cookStep(); };
+  X.cook = function () { at = 0; window.gregDisplay.show({ kind: 'generated', title: dish.name, html: ' ', timeout_s: 0, stay: 90 }); cookStep(); };
+  X.cookto = function (n) { at = +n; if (at >= dish.steps.length) { window.gregDisplay.close(); if (dish.id) W.act('recipe_made', { id: dish.id }).then(W.fetchRecipes, function () {}); W.toast('Enjoy it'); return; } cookStep(); };
   X.readit = function () { gregSays(dish.steps[at]); };
   function cookStep() {
     var t = dish.steps[at], m = Wall.stepMinutes(t), last = at === dish.steps.length - 1;
@@ -133,19 +169,14 @@
   X.askq = question; W.FORM.ask = function (f) { var i = f.querySelector('input'), q = i.value.trim(); i.value = ''; i.blur(); question(q); };
   W.OPEN.askgreg = function () { if (Date.now() - (talk.at || 0) > 600000) { talk = []; thread = null; } talk.at = Date.now(); W.draw(); };
 
-  // ── What Greg says aloud, and whose voices he knows ───────
+  // ── Whose voices Greg knows. He never speaks unless spoken to, so there is nothing else to set ──
   var voices = null;
   DO.speaking = function () { W.ask('voices', 6000).then(function (v) { voices = v.names; W.redrawSheet(); }, function () { voices = []; }); W.sheet(speakSheet); };
   function speakSheet() {
-    var s = W.home().settings || { announce: 'dad', brief: true };
-    function opt(v, t) { return '<button class="soft' + (s.announce === v ? ' on' : '') + '" data-x="announce:' + v + '">' + t + '</button>'; }
     function who(id) { return voices && voices.indexOf(id) > -1; }
-    return W.sheetHead('What Greg says') + '<h2>Appointments, 30 and 5 minutes ahead</h2><div class="chips" style="margin:12px 0 6px">' + opt('dad', W.WHO.dad + ', kids and family') + opt('all', 'Everyone’s') + opt('off', 'Say nothing') + '</div><p style="color:var(--tx2);font-size:22px">Never between 9:30 at night and 7 in the morning.</p>'
-      + '<div class="set" style="margin-top:14px">' + ic('sun') + '<span>Morning brief<br><span style="font-size:20px;color:var(--tx2)">Once, to the first person he sees after 6</span></span><span class="r"><button class="soft' + (s.brief ? ' on' : '') + '" data-x="brief:' + (s.brief ? 0 : 1) + '">' + (s.brief ? ic('check', 22) + 'On' : 'Off') + '</button></span></div><h2 style="margin-top:20px">Voices Greg knows</h2>'
-      + ['david', 'dad'].map(function (id) { return '<div class="set">' + W.dot(id) + '<span>' + W.WHO[id] + '</span><span class="r">' + (who(id) ? '<span style="color:var(--tx2)">Knows it</span>' : '') + '<button class="soft" data-x="teach:' + id + '">' + (who(id) ? 'Teach again' : 'Teach him') + '</button></span></div>'; }).join('');
+    return W.sheetHead('Voices Greg knows') + ['david', 'dad'].map(function (id) { return '<div class="set">' + W.dot(id) + '<span>' + W.WHO[id] + '</span><span class="r">' + (who(id) ? '<span style="color:var(--tx2)">Knows it</span>' : '') + '<button class="soft" data-x="teach:' + id + '">' + (who(id) ? 'Teach again' : 'Teach him') + '</button></span></div>'; }).join('')
+      + '<p style="color:var(--tx2);font-size:22px;margin-top:16px">Greg only talks when someone talks to him.</p>';
   }
-  function setGreg(o) { var h = W.home(); h.settings = Object.assign({ announce: 'dad', brief: true }, h.settings, o); W.redrawSheet(); W.changeHome({ settings: o }).catch(function (e) { W.toast(W.why(e)); }); }
-  X.announce = function (v) { setGreg({ announce: v }); }; X.brief = function (v) { setGreg({ brief: v === '1' }); };
   X.teach = function (id) { W.changeHome({ teach: id }).then(function () { W.closeSheet(); W.toast('Stand in front of Greg. He will ask ' + W.WHO[id] + ' to talk.'); }, function (e) { W.toast(W.why(e)); }); };
 
   // ── Lilly: stickers ───────────────────────────────────────
