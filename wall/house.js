@@ -120,6 +120,50 @@
       + '</section><section style="flex:1;min-width:0;display:flex;flex-direction:column;gap:14px">' + house.tvs.map(row).join('') + goodnight('height:88px', true) + '</section></div>';
   };
 
+  // ── The map: the same house, by room ─────────────────────
+  // From David's floor plan (2026-12-27), squared off as he asked. Numbers are his drawing's: 851 wide, 588 deep.
+  // Rooms with something to control are buttons; the rest are there so people can find their way.
+  W.TITLES.map = 'House';
+  W.OPEN.map = fetchHouse;
+  var chosen = ROOM ? 'davids_room' : 'living_room';
+  var TVAT = { dads_room: [122, 214], davids_room: [212, 357], living_room: [806, 46] };
+  X.room = function (id) { chosen = id; W.draw(); };
+  function pc(x, y, w, h) { return 'left:' + (x / 8.51).toFixed(2) + '%;top:' + (y / 5.88).toFixed(2) + '%;' + (w ? 'width:' + (w / 8.51).toFixed(2) + '%;height:' + (h / 5.88).toFixed(2) + '%;' : ''); }
+  function tvIn(area) { return house.tvs.filter(function (t) { return t.area === area; })[0]; }
+  function room(id, name, x, y, w, h, inner, cls) {
+    return '<button class="rm' + (cls || '') + (chosen === id ? ' on' : '') + '" data-x="room:' + id + '" aria-pressed="' + (chosen === id) + '" style="' + pc(x, y, w, h) + '"><b>' + esc(name) + '</b>' + inner + '</button>';
+  }
+  function tvRoom(id, name, x, y, w, h, here) {
+    var t = tvIn(id);
+    return room(id, name, x, y, w, h, (t ? '<span>' + esc(doing(t)) + '</span>' : '') + (here ? '<span class="here low">' + ic('house', 26) + 'You are here</span>' : ''), (t && on(t) ? ' lit' : '') + (id === 'living_room' ? ' porch' : ''))
+      + (t ? '<i class="at" style="' + pc(TVAT[id][0], TVAT[id][1]) + '">' + screen(t, 58) + '</i>' : '');
+  }
+  function plain(name, x, y, w, h, extra) { return '<div class="rm quiet" style="' + pc(x, y, w, h) + '"><b>' + name + '</b>' + (extra || '') + '</div>'; }
+  function door(x, y, w) { return '<i class="door ' + (w ? 'flat' : 'tall') + '" style="' + pc(x, y) + (w ? 'width:' + (w / 8.51).toFixed(2) + '%' : 'height:7.8%') + '"></i>'; }
+  function side() {
+    var c = house.climate, t = tvIn(chosen);
+    if (chosen === 'hall') return '<h2>Temperature</h2>' + (!c ? '<div class="grow">The thermostat is not answering.</div>' : c.mode === 'off' ? '<div class="grow">The thermostat is off. Turn it on at the thermostat.</div>' : '<div class="grow"><div style="font-size:' + (c.target === null ? 44 : 112) + 'px;font-weight:600;line-height:1.05;letter-spacing:-.045em">' + setTo(c) + '</div><div style="font-size:24px;color:var(--tx2)">' + { heat: 'Set to heat', cool: 'Set to cool', heat_cool: 'Heat and cooling' }[c.mode] + (c.inside === null ? '' : '. It is ' + Math.round(c.inside) + '° now') + '</div></div><div class="inside" style="width:auto;padding:14px;background:var(--dadbg)">' + step(1) + step(-1) + '</div>');
+    if (!t) return '';
+    var r = run(t), more = can(t, 'launch_app') ? '<button class="card" data-x="puton:' + t.id + '">' + ic('tv', 34) + 'Put something on</button>' : '';
+    return '<h2 class="clip">' + esc(t.area === 'living_room' ? 'Living room TV' : place(t).replace("'s room", "'s TV")) + '</h2>'
+      + (t.state === 'away' ? '<div class="grow">It is not answering. It may be unplugged.</div>'
+        : !on(t) && can(t, 'power_on') ? '<button class="card go big" data-x="tv:' + t.id + '|power_on">' + draw('power', 48) + 'Turn on</button>' + more + '<div class="grow"></div>'
+        : key(t, r[0], r[1], r[2], ' go big') + '<div class="two">' + key(t, 'volume_down', 'down', 'Quieter') + key(t, 'volume_up', 'up', 'Louder') + '</div>' + more + (can(t, 'power_off') ? key(t, 'power_off', 'power', 'Turn off') : '<div class="grow" style="font-size:21px;color:var(--tx2)">To turn it off from here, this TV has to be paired with Greg once.</div>'));
+  }
+  X.puton = function (id) { pick = id; W.go('entertainment'); };
+  PAGES.map = function () {
+    if (!fresh()) return PAGES.hub();
+    var c = house.climate, floor = Math.round(c && c.inside !== null ? c.inside : 0);
+    return '<div class="mapwrap"><div class="map">'
+      + room('hall', 'Hall', 243, 249, 344, 339, floor ? '<em>' + floor + '°</em>' : '', ' hall')
+      + tvRoom('dads_room', WHO.dad + "'s room", 0, 0, 383, 249) + tvRoom('living_room', 'Living room', 383, 0, 468, 249) + tvRoom('davids_room', WHO.david + "'s room", 0, 249, 243, 339, ROOM)
+      + plain('Bathroom', 243, 473, 212, 115) + plain('Laundry', 339, 331, 116, 142) + plain('Dining room', 587, 249, 264, 109)
+      + plain('Kitchen', 554, 358, 297, 230, '<span class="here">' + (ROOM ? ic('tv', 26) + 'Wall screen' : ic('house', 26) + 'You are here') + '</span>')
+      + door(407, 0, 71) + door(260, 249, 91) + door(243, 274) + door(271, 473, 44) + door(339, 397) + door(455, 407) + door(480, 588, 63)
+      + '<span class="dn" style="' + pc(407, 12) + '">Porch</span><span class="dn" style="' + pc(459, 550) + '">Front door</span>'
+      + '</div><section class="side">' + side() + goodnight('height:104px;flex-wrap:wrap;align-content:center;padding:0 10px', true) + '</section></div>';
+  };
+
   // ── Watch: which screen, then what ────────────────────────
   W.TITLES.entertainment = 'Watch';
   W.OPEN.entertainment = fetchHouse;
