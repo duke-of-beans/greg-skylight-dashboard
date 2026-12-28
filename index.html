@@ -641,7 +641,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
       var on = tv && !tv.error && tv.tv_on, line = !tv || tv.error ? 'Not connected' : on && tv.is_playing_content ? 'Playing ' + esc(tv.app) : on ? 'On' + (tv.app ? ', ' + esc(tv.app) + ' was last' : '') : 'Off';
       return '<section style="position:absolute;left:44px;right:44px;top:116px"><h2>Watch here</h2><div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin-top:12px">' + APPS.map(app).join('') + '</div></section>'
         + '<section style="position:absolute;left:44px;top:446px;width:720px"><h2>Listen, read, look up</h2><div style="display:flex;gap:16px;margin-top:12px"><button class="card" ' + (ROOM ? 'data-app="' + MUSIC() + '"' : 'data-go="music"') + ' style="flex:1;height:118px;border-width:1px;flex-direction:row;font-size:26px;font-weight:600">' + ic('music', 44, 'color:var(--gregtx)') + 'Music</button>' + LISTEN.map(app).join('') + '</div></section>'
-        + '<section style="position:absolute;left:804px;top:446px;width:432px"><h2>On the TV</h2><button class="panel" data-go="tv" style="margin-top:12px;width:100%;height:118px;display:flex;align-items:center;gap:22px">' + ic('tv', 44) + '<div style="min-width:0"><div style="font-size:28px;font-weight:600">Living room</div><div class="clip" style="font-size:22px;color:var(--tx2)">' + line + '</div></div></button></section>'
+        + '<section style="position:absolute;left:804px;top:446px;width:432px"><h2>David\'s TV</h2><button class="panel" data-go="tv" style="margin-top:12px;width:100%;height:118px;display:flex;align-items:center;gap:22px">' + ic('tv', 44) + '<div style="min-width:0"><div style="font-size:28px;font-weight:600">In his bedroom</div><div class="clip" style="font-size:22px;color:var(--tx2)">' + line + '</div></div></button></section>'
         + '<div style="position:absolute;left:44px;right:44px;top:622px;font-size:22px;color:var(--tx2)">To come back here, press the round button that floats on the screen.</div>';
     },
     settings: function (now) {
@@ -961,7 +961,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   };
 
   // ── The TV ────────────────────────────────────────────────
-  TITLES.tv = 'Living room TV';
+  TITLES.tv = 'David\'s TV';
   var box = null, boxErr = '';
   W.OPEN.tv = function () { if (window.__still) return; W.ask('tv', 15000).then(function (t) { box = t; boxErr = ''; W.draw(); }, function (e) { boxErr = W.why(e); W.draw(); }); };
   X.tv = function (k) { W.act('tv_key', { key: k }, 9000).catch(function (e) { W.toast(W.why(e)); }); };
