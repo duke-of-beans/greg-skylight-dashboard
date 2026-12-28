@@ -397,6 +397,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   function change(k, v) { set[k] = v; save('settings', set); draw(); if (k === 'names') changeHome({ settings: { names: v } }).catch(function () {}); }
   function openApp(pkg) {
     pkg = onThis(pkg);
+    // The Skylight has no Google Play, and YouTube's own app closes itself without it; the website plays.
+    if (!ROOM && pkg === 'com.google.android.youtube') pkg = HERE[pkg];
     if (!bridge('launchApp')) return toast(ROOM ? 'This tablet needs its update before it can open apps.' : 'Apps open on the wall itself.');
     if (/^https/.test(pkg)) Greg.launchUrl(pkg); else { if (toGet(pkg)) toast('Not on this tablet yet. Opening the Appstore.'); Greg.launchApp(pkg); }
   }
