@@ -111,7 +111,6 @@
 
   function renderInteractive(d){
     if (d.view === 'chalkboard') modeCleanup = mountChalkboard(bodyEl);
-    else if (d.view === 'timer') modeCleanup = mountTimer(bodyEl, (d.content && d.content.seconds) || 300);
     else if (d.view === 'stopwatch') modeCleanup = mountStopwatch(bodyEl);
     else bodyEl.innerHTML = '<p style="color:var(--tx2)">Unknown mode: ' + d.view + '</p>';
   }
@@ -203,33 +202,6 @@
     };
   }
 
-  function mountTimer(root, seconds){
-    var total = seconds;
-    root.innerHTML =
-      '<div class="timer-wrap">' +
-        '<svg class="timer-ring" viewBox="0 0 320 320"><circle class="bg" cx="160" cy="160" r="150"/><circle class="fg" id="timerFg" cx="160" cy="160" r="150"/></svg>' +
-        '<div class="timer-face" id="timerFace"></div>' +
-        '<div class="timer-label" id="timerLabel">timer</div>' +
-      '</div>';
-    var face = document.getElementById('timerFace'), fg = document.getElementById('timerFg'), label = document.getElementById('timerLabel');
-    var circ = 2*Math.PI*150; fg.style.strokeDasharray = circ; 
-    var end = Date.now() + total*1000, done = false;
-    function fmt(s){ var m=Math.floor(s/60), r=s%60; return (m>0? m+':' : '') + (m>0 ? String(r).padStart(2,'0') : r); }
-    function tick(){
-      var left = Math.max(0, Math.round((end-Date.now())/1000));
-      face.textContent = fmt(left);
-      fg.style.strokeDashoffset = circ * (1 - left/total);
-      if (left === 0 && !done){
-        done = true; face.classList.add('done'); label.textContent = 'time\'s up';
-        chime();
-        // Speak via the wall face if it's listening
-        try { fetch(CFG.CORTEX_URL + '/v1/conversation/hear', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text:'[timer finished]', surface:'skylight' }) }); } catch(e){}
-      }
-    }
-    tick(); var iv = setInterval(tick, 250);
-    return function(){ clearInterval(iv); };
-  }
-
   function mountStopwatch(root){
     root.innerHTML =
       '<div class="timer-wrap">' +
@@ -250,18 +222,4 @@
     return function(){ clearInterval(iv); delete window.gregDisplay.stopwatch; };
   }
 
-  function chime(){
-    try {
-      var ac = new (window.AudioContext||window.webkitAudioContext)();
-      [0, 0.18, 0.36].forEach(function(t, i){
-        var o = ac.createOscillator(), g = ac.createGain();
-        o.type='sine'; o.frequency.value = [880, 1108, 1318][i];
-        g.gain.setValueAtTime(0.0001, ac.currentTime + t);
-        g.gain.exponentialRampToValueAtTime(0.25, ac.currentTime + t + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + t + 0.6);
-        o.connect(g); g.connect(ac.destination);
-        o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.65);
-      });
-    } catch(e){}
-  }
 })();

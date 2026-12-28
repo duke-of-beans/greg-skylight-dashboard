@@ -90,3 +90,10 @@ test('a birthday is everyone\u2019s and shows once', () => {
   const got = W.shareBirthdays([b('Ashley\u2019s birthday', 'david'), b("Ashley's Birthday!", 'dad'), b('Ray bday', 'dad'), eye, b('Trash day', 'dad'), ev('Birthday dinner', '2026-12-29T18:00:00-08:00', 'dad')]);
   assert.deepEqual(got.map((e) => [e.title, e.who]), [['Ashley\u2019s birthday', 'birthday'], ['Ray bday', 'birthday'], ['Eye doctor', 'dad'], ['Trash day', 'dad'], ['Birthday dinner', 'dad']]);
 });
+
+test('a reminder rings from its moment for ten minutes, and Dad\'s stay out of David\'s room', () => {
+  const r = ev('Reminder: Call the dentist', '2026-12-29T14:05:00-08:00'), dad = ev('reminder: pills', '2026-12-29T14:08:00-08:00', 'dad');
+  const all = [r, dad, eye, ev('Reminder: Trash day', '2026-12-29'), ev('Reminder: later', '2026-12-29T14:30:00-08:00'), ev('Reminder: long ago', '2026-12-29T13:00:00-08:00')];
+  assert.deepEqual(W.reminders(all, now, false).map((e) => e.title), [r.title, dad.title]);
+  assert.deepEqual(W.reminders(all, now, true).map((e) => e.title), [r.title]);
+});

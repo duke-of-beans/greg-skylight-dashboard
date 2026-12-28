@@ -117,9 +117,10 @@ h2{font-size:26px;font-weight:600;line-height:1.3}
 #askbar{position:absolute;left:44px;right:44px;bottom:24px;display:none;gap:14px}.asking #askbar{display:flex}.asking #body>section{bottom:112px!important}
 .roomy .lrow{font-size:30px;padding:15px 0}.roomy .lrow .tm{width:140px;font-size:26px}
 /* things on the stove, whatever page is up */
-#kitchentimers{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:58;display:flex;gap:12px}
-#kitchentimers button{height:60px;padding:0 24px;border-radius:100px;background:var(--tx);color:var(--bg);font-weight:600;font-size:26px;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:12px;box-shadow:0 4px 16px rgba(0,0,0,.3)}
-#kitchentimers button.done{background:#FB923C;color:#14181D}
+#kitchentimers{position:fixed;left:490px;right:256px;top:20px;z-index:58;display:flex;flex-wrap:wrap;justify-content:center;gap:12px;pointer-events:none}
+#kitchentimers button{pointer-events:auto;max-width:100%;height:60px;padding:0 24px;border-radius:100px;background:var(--tx);color:var(--bg);font-weight:600;font-size:26px;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:12px;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+#kitchentimers button.done{background:#FB923C;color:#14181D;height:84px;font-size:36px}
+#kitchentimers .tname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .big-step{font-size:52px;font-weight:600;line-height:1.22;letter-spacing:-.015em}
 .pad{display:grid;grid-template-columns:repeat(3,96px);grid-auto-rows:96px;gap:12px}.pad button,.round{border-radius:50%;border:1px solid var(--line);background:var(--bg2);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:24px}
 .pad button:active,.round:active{transform:scale(.95)}
@@ -159,7 +160,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;heigh
 .chalk-btn{padding:12px 24px;border-radius:8px;background:var(--bg2);border:1px solid var(--line)}
 .timer-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:24px}
 .timer-face{font-size:180px;font-weight:600;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.timer-face.done{color:var(--greg)}
-.timer-ring{width:320px;height:320px;position:absolute;pointer-events:none}.timer-ring circle{fill:none;stroke-width:6;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%}.timer-ring .bg{stroke:var(--line)}.timer-ring .fg{stroke:var(--greg)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* the house */
 body{--lit:#FFF6D6;--off:#B42318}body:not([data-look="daylight"]){--lit:#3B3420;--off:#FDA29B}
@@ -310,6 +310,10 @@ var Wall = (function () {
     }
     return first;
   }
+  // Reminders whose moment has come, for ten minutes. Dad's do not ring in David's room.
+  function reminders(events, now, room) {
+    return events.filter(function (e) { var late = now - when(e.start); return !e.allDay && /^reminder:/i.test(e.title) && late >= 0 && late < 10 * MIN && !(room && e.who === 'dad'); });
+  }
   function until(e, now) {
     var ms = when(e.start) - now, mins = Math.round(ms / MIN);
     if (mins <= 0) return 'now';
@@ -399,7 +403,7 @@ var Wall = (function () {
   }
 
   return { shareBirthdays: shareBirthdays, yearsAgo: yearsAgo, albumOrder: albumOrder, countdowns: countdowns, stepMinutes: stepMinutes, DAYS: DAYS, MONTHS: MONTHS, dayKey: dayKey, addDays: addDays, when: when, clock: clock, clockAp: clockAp, dayPhrase: dayPhrase,
-    monthDay: monthDay, onDay: onDay, eventsOn: eventsOn, isAhead: isAhead, nextEvent: nextEvent, until: until, homeMode: homeMode,
+    monthDay: monthDay, onDay: onDay, eventsOn: eventsOn, isAhead: isAhead, nextEvent: nextEvent, until: until, reminders: reminders, homeMode: homeMode,
     following: following, label: label, inWindow: inWindow, look: look, routineNow: routineNow, two: two };
 })();
 if (typeof module !== 'undefined') module.exports = Wall;
@@ -447,7 +451,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>', tv: '<rect x="3" y="5" width="18" height="13" rx="2"/><path d="m10 9 4.500 2.500L10 14ZM8 21h8"/>', greg: '<path d="M4 5h16v11H10l-5 4v-4H4Z"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"/>', check: '<path d="m5 12 5 5L20 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400"/>', moon: '<path d="M20 14.500A8 8 0 1 1 9.500 4a6.500 6.500 0 0 0 10.500 10.500Z"/>', cloud: '<path d="M7 19a4.500 4.500 0 0 1-.5-9A6 6 0 0 1 18 11.500a3.800 3.800 0 0 1-.5 7.500Z"/>',
-    rain: '<path d="M7 15a4.500 4.500 0 0 1-.5-9A6 6 0 0 1 18 7.500a3.800 3.800 0 0 1-.5 7.500M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>', fog: '<path d="M4 9h16M6 13h12M4 17h16"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>', frame: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.500" cy="10" r="1.600"/><path d="m5 17 5-4 3 2 3-4 3 4"/>', pot: '<path d="M5 10h14v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3ZM3 10h18M9 6V4M15 6V4"/>', note: '<path d="M5 4h14v11l-5 5H5ZM14 20v-5h5"/>', pin: '<path d="M12 21s7-6.500 7-11.500A7 7 0 0 0 5 9.500C5 14.500 12 21 12 21Z"/><circle cx="12" cy="9.500" r="2.500"/>',
+    rain: '<path d="M7 15a4.500 4.500 0 0 1-.5-9A6 6 0 0 1 18 7.500a3.800 3.800 0 0 1-.5 7.500M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>', bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4"/>', fog: '<path d="M4 9h16M6 13h12M4 17h16"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>', frame: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.500" cy="10" r="1.600"/><path d="m5 17 5-4 3 2 3-4 3 4"/>', pot: '<path d="M5 10h14v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3ZM3 10h18M9 6V4M15 6V4"/>', note: '<path d="M5 4h14v11l-5 5H5ZM14 20v-5h5"/>', pin: '<path d="M12 21s7-6.500 7-11.500A7 7 0 0 0 5 9.500C5 14.500 12 21 12 21Z"/><circle cx="12" cy="9.500" r="2.500"/>',
     wifi: '<path d="M3 9a13 13 0 0 1 18 0M6 12.500a9 9 0 0 1 12 0M9 16a4.500 4.500 0 0 1 6 0"/><circle cx="12" cy="19" r=".6"/>', reload: '<path d="M20 11a8 8 0 1 0-2.300 6M20 5v6h-6"/>', music: '<circle cx="7" cy="17" r="3"/><circle cx="17" cy="15" r="3"/><path d="M10 17V6l10-2v11"/>', pencil: '<path d="m4 20 1-4L16 5l3 3L8 19Z"/>', paw: '<circle cx="7" cy="10" r="1.800"/><circle cx="12" cy="7" r="1.800"/><circle cx="17" cy="10" r="1.800"/><path d="M12 12c-3 0-5 3-5 5s2 2.500 5 2.500 5-.5 5-2.500-2-5-5-5Z"/>', shapes: '<circle cx="8" cy="8" r="4"/><path d="M13 20h8l-4-8ZM4 15h6v6H4Z"/>',
     shirt: '<path d="m8 4-5 3 2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0Z"/>', brush: '<path d="M4 20 15 9M14 5l5 5M16 3l5 5-3 3-5-5Z"/>', bowl: '<path d="M3 11h18a9 9 0 0 1-6 8.500H9A9 9 0 0 1 3 11ZM9 7V4M14 7V4"/>', bag: '<rect x="6" y="8" width="12" height="12" rx="3"/><path d="M9 8V6a3 3 0 0 1 6 0v2M9 14h6"/>', book: '<path d="M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1ZM12 6v13"/>', apple: '<path d="M12 8c-3-2-7 0-7 4.500S9 21 12 20c3 1 7-3 7-7.500S15 6 12 8ZM12 8c0-2 1-4 3-5"/>'
   };
@@ -873,6 +877,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   window.gregHome = function () { if (window.gregDisplay) window.gregDisplay.close(); closeSheet(); calendarOpen = false; go('home'); };
   window.showCard = function (id) { if (!id) window.gregHome(); };
   window.gregOpenView = function (d) {
+    if (d.view === 'timer') { window.WALL.timerSaid(d.content || {}); return; }
     if (d.view === 'recipe') { wokenUntil = Date.now() + 600000; stir(); window.WALL.openRecipe(d.content || {}); return; }
     var v = { grocery: 'household', calendar: 'plan', media: 'entertainment', spotify: 'entertainment', suggestion: 'home', weather: 'home', commute: 'home' }[d.view] || 'home';
     go(v); wokenUntil = Date.now() + 120000;
@@ -1010,15 +1015,33 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     var t = dish.steps[at], m = Wall.stepMinutes(t), last = at === dish.steps.length - 1;
     $('gregDisplayBody').innerHTML = '<div style="height:100%;display:flex;flex-direction:column"><div style="font-size:26px;color:var(--tx2)">Step ' + (at + 1) + ' of ' + dish.steps.length + '</div><div class="big-step" style="flex:1;display:flex;align-items:center">' + esc(t) + '</div><div style="display:flex;gap:16px">' + (at ? '<button class="pill" data-x="cookto:' + (at - 1) + '" style="height:88px">' + ic('back') + 'Back</button>' : '') + (m ? '<button class="pill" data-x="timer:' + m + '" style="height:88px">' + ic('clock') + 'Start ' + m + ' min</button>' : '') + '<button class="pill" data-x="readit" style="height:88px">' + ic('greg') + 'Read it</button><button class="pill go" data-x="cookto:' + (at + 1) + '" style="height:88px;flex:1;font-size:28px">' + (last ? 'Finished' : 'Next') + '</button></div></div>';
   }
-  var timers = W.load('timers', []).filter(function (t) { return t.end > Date.now() - 600000; }), rang = 0;
-  X.timer = function (m) { timers.push({ end: Date.now() + m * 60000, name: dish ? dish.name : 'Timer', mins: +m }); W.save('timers', timers); tickTimers(); };
+  // Timers, and reminders that have come due: both ring, neither speaks. Tap one to stop it.
+  var timers = W.load('timers', []), told = W.load('reminded', []), rang = 0, RING = 120000, KEEP = 600000;
+  function dueReminders(now) { return Wall.reminders(W.home().events || [], new Date(now), !!window.ROOM).filter(function (e) { return told.indexOf(e.id + e.start) < 0; }); }
+  function addTimer(secs, name) { timers.push({ end: Date.now() + secs * 1000, name: name || '', secs: +secs }); W.save('timers', timers); tickTimers(); }
+  X.timer = function (m) { addTimer(m * 60, dish ? dish.name : ''); };
   X.timeroff = function (i) { timers.splice(+i, 1); W.save('timers', timers); tickTimers(); };
+  X.reminded = function (id) { told = told.concat(id).slice(-60); W.save('reminded', told); tickTimers(); };
+  // Asked for aloud: CORTEX sends the timer here, and this is where it counts.
+  W.timerSaid = function (c) {
+    if (c.op === 'set' && c.secs > 0) { addTimer(+c.secs, c.name); return; }
+    if (c.op === 'cancel') { timers = timers.filter(function (t) { return t.name.toLowerCase() !== String(c.name || '').toLowerCase() || t.secs !== +c.secs; }); W.save('timers', timers); tickTimers(); }
+  };
   function tickTimers() {
-    var now = Date.now(), over = false;
-    W.put($('kitchentimers'), timers.map(function (t, i) { var s = Math.max(0, Math.round((t.end - now) / 1000)); if (!s) over = true; return '<button data-x="timeroff:' + i + '" class="' + (s ? '' : 'done') + '">' + ic(s ? 'clock' : 'check') + (s ? Math.floor(s / 60) + ':' + Wall.two(s % 60) : t.mins + ' minutes are up') + '</button>'; }).join(''));
-    if (over && now - rang > 4000) { rang = now; [880, 1108, 1318].forEach(function (f, i) { W.tone(f, i * 0.18, 0.6); }); }
+    var now = Date.now(), ring = false;
+    if (timers.some(function (t) { return now - t.end > KEEP; })) { timers = timers.filter(function (t) { return now - t.end <= KEEP; }); W.save('timers', timers); }
+    var due = dueReminders(now);
+    W.put($('kitchentimers'), due.map(function (e) {
+      if (now - Wall.when(e.start) < RING) ring = true;
+      return '<button data-x="reminded:' + esc(e.id + e.start) + '" class="done">' + ic('bell') + '<span class="tname">' + esc(e.title.replace(/^reminder:\s*/i, '')) + '</span>' + '</button>';
+    }).join('') + timers.map(function (t, i) {
+      var s = Math.max(0, Math.round((t.end - now) / 1000)), h = Math.floor(s / 3600);
+      if (!s && now - t.end < RING) ring = true;
+      return '<button data-x="timeroff:' + i + '" class="' + (s ? '' : 'done') + '">' + ic(s ? 'clock' : 'check') + (t.name ? '<span class="tname">' + esc(t.name) + '</span>' : '') + (s ? (h ? h + ':' + Wall.two(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + Wall.two(s % 60) : t.name ? 'done' : 'Time is up') + '</button>';
+    }).join(''));
+    if (ring && now - rang > 4000) { rang = now; [880, 1108, 1318].forEach(function (f, i) { W.tone(f, i * 0.18, 0.6); }); }
   }
-  if (!window.__still) setInterval(function () { if (timers.length) tickTimers(); }, 1000);
+  if (!window.__still) setInterval(tickTimers, 1000); else W.tickTimers = tickTimers;
 
   // ── Music ─────────────────────────────────────────────────
   TITLES.music = 'Music';
@@ -1465,7 +1488,6 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
 
   function renderInteractive(d){
     if (d.view === 'chalkboard') modeCleanup = mountChalkboard(bodyEl);
-    else if (d.view === 'timer') modeCleanup = mountTimer(bodyEl, (d.content && d.content.seconds) || 300);
     else if (d.view === 'stopwatch') modeCleanup = mountStopwatch(bodyEl);
     else bodyEl.innerHTML = '<p style="color:var(--tx2)">Unknown mode: ' + d.view + '</p>';
   }
@@ -1557,33 +1579,6 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     };
   }
 
-  function mountTimer(root, seconds){
-    var total = seconds;
-    root.innerHTML =
-      '<div class="timer-wrap">' +
-        '<svg class="timer-ring" viewBox="0 0 320 320"><circle class="bg" cx="160" cy="160" r="150"/><circle class="fg" id="timerFg" cx="160" cy="160" r="150"/></svg>' +
-        '<div class="timer-face" id="timerFace"></div>' +
-        '<div class="timer-label" id="timerLabel">timer</div>' +
-      '</div>';
-    var face = document.getElementById('timerFace'), fg = document.getElementById('timerFg'), label = document.getElementById('timerLabel');
-    var circ = 2*Math.PI*150; fg.style.strokeDasharray = circ; 
-    var end = Date.now() + total*1000, done = false;
-    function fmt(s){ var m=Math.floor(s/60), r=s%60; return (m>0? m+':' : '') + (m>0 ? String(r).padStart(2,'0') : r); }
-    function tick(){
-      var left = Math.max(0, Math.round((end-Date.now())/1000));
-      face.textContent = fmt(left);
-      fg.style.strokeDashoffset = circ * (1 - left/total);
-      if (left === 0 && !done){
-        done = true; face.classList.add('done'); label.textContent = 'time\'s up';
-        chime();
-        // Speak via the wall face if it's listening
-        try { fetch(CFG.CORTEX_URL + '/v1/conversation/hear', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text:'[timer finished]', surface:'skylight' }) }); } catch(e){}
-      }
-    }
-    tick(); var iv = setInterval(tick, 250);
-    return function(){ clearInterval(iv); };
-  }
-
   function mountStopwatch(root){
     root.innerHTML =
       '<div class="timer-wrap">' +
@@ -1604,20 +1599,6 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     return function(){ clearInterval(iv); delete window.gregDisplay.stopwatch; };
   }
 
-  function chime(){
-    try {
-      var ac = new (window.AudioContext||window.webkitAudioContext)();
-      [0, 0.18, 0.36].forEach(function(t, i){
-        var o = ac.createOscillator(), g = ac.createGain();
-        o.type='sine'; o.frequency.value = [880, 1108, 1318][i];
-        g.gain.setValueAtTime(0.0001, ac.currentTime + t);
-        g.gain.exponentialRampToValueAtTime(0.25, ac.currentTime + t + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + t + 0.6);
-        o.connect(g); g.connect(ac.destination);
-        o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.65);
-      });
-    } catch(e){}
-  }
 })();
 </script>
 </body>

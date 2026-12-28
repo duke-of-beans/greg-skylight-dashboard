@@ -110,15 +110,33 @@
     var t = dish.steps[at], m = Wall.stepMinutes(t), last = at === dish.steps.length - 1;
     $('gregDisplayBody').innerHTML = '<div style="height:100%;display:flex;flex-direction:column"><div style="font-size:26px;color:var(--tx2)">Step ' + (at + 1) + ' of ' + dish.steps.length + '</div><div class="big-step" style="flex:1;display:flex;align-items:center">' + esc(t) + '</div><div style="display:flex;gap:16px">' + (at ? '<button class="pill" data-x="cookto:' + (at - 1) + '" style="height:88px">' + ic('back') + 'Back</button>' : '') + (m ? '<button class="pill" data-x="timer:' + m + '" style="height:88px">' + ic('clock') + 'Start ' + m + ' min</button>' : '') + '<button class="pill" data-x="readit" style="height:88px">' + ic('greg') + 'Read it</button><button class="pill go" data-x="cookto:' + (at + 1) + '" style="height:88px;flex:1;font-size:28px">' + (last ? 'Finished' : 'Next') + '</button></div></div>';
   }
-  var timers = W.load('timers', []).filter(function (t) { return t.end > Date.now() - 600000; }), rang = 0;
-  X.timer = function (m) { timers.push({ end: Date.now() + m * 60000, name: dish ? dish.name : 'Timer', mins: +m }); W.save('timers', timers); tickTimers(); };
+  // Timers, and reminders that have come due: both ring, neither speaks. Tap one to stop it.
+  var timers = W.load('timers', []), told = W.load('reminded', []), rang = 0, RING = 120000, KEEP = 600000;
+  function dueReminders(now) { return Wall.reminders(W.home().events || [], new Date(now), !!window.ROOM).filter(function (e) { return told.indexOf(e.id + e.start) < 0; }); }
+  function addTimer(secs, name) { timers.push({ end: Date.now() + secs * 1000, name: name || '', secs: +secs }); W.save('timers', timers); tickTimers(); }
+  X.timer = function (m) { addTimer(m * 60, dish ? dish.name : ''); };
   X.timeroff = function (i) { timers.splice(+i, 1); W.save('timers', timers); tickTimers(); };
+  X.reminded = function (id) { told = told.concat(id).slice(-60); W.save('reminded', told); tickTimers(); };
+  // Asked for aloud: CORTEX sends the timer here, and this is where it counts.
+  W.timerSaid = function (c) {
+    if (c.op === 'set' && c.secs > 0) { addTimer(+c.secs, c.name); return; }
+    if (c.op === 'cancel') { timers = timers.filter(function (t) { return t.name.toLowerCase() !== String(c.name || '').toLowerCase() || t.secs !== +c.secs; }); W.save('timers', timers); tickTimers(); }
+  };
   function tickTimers() {
-    var now = Date.now(), over = false;
-    W.put($('kitchentimers'), timers.map(function (t, i) { var s = Math.max(0, Math.round((t.end - now) / 1000)); if (!s) over = true; return '<button data-x="timeroff:' + i + '" class="' + (s ? '' : 'done') + '">' + ic(s ? 'clock' : 'check') + (s ? Math.floor(s / 60) + ':' + Wall.two(s % 60) : t.mins + ' minutes are up') + '</button>'; }).join(''));
-    if (over && now - rang > 4000) { rang = now; [880, 1108, 1318].forEach(function (f, i) { W.tone(f, i * 0.18, 0.6); }); }
+    var now = Date.now(), ring = false;
+    if (timers.some(function (t) { return now - t.end > KEEP; })) { timers = timers.filter(function (t) { return now - t.end <= KEEP; }); W.save('timers', timers); }
+    var due = dueReminders(now);
+    W.put($('kitchentimers'), due.map(function (e) {
+      if (now - Wall.when(e.start) < RING) ring = true;
+      return '<button data-x="reminded:' + esc(e.id + e.start) + '" class="done">' + ic('bell') + '<span class="tname">' + esc(e.title.replace(/^reminder:\s*/i, '')) + '</span>' + '</button>';
+    }).join('') + timers.map(function (t, i) {
+      var s = Math.max(0, Math.round((t.end - now) / 1000)), h = Math.floor(s / 3600);
+      if (!s && now - t.end < RING) ring = true;
+      return '<button data-x="timeroff:' + i + '" class="' + (s ? '' : 'done') + '">' + ic(s ? 'clock' : 'check') + (t.name ? '<span class="tname">' + esc(t.name) + '</span>' : '') + (s ? (h ? h + ':' + Wall.two(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + Wall.two(s % 60) : t.name ? 'done' : 'Time is up') + '</button>';
+    }).join(''));
+    if (ring && now - rang > 4000) { rang = now; [880, 1108, 1318].forEach(function (f, i) { W.tone(f, i * 0.18, 0.6); }); }
   }
-  if (!window.__still) setInterval(function () { if (timers.length) tickTimers(); }, 1000);
+  if (!window.__still) setInterval(tickTimers, 1000); else W.tickTimers = tickTimers;
 
   // ── Music ─────────────────────────────────────────────────
   TITLES.music = 'Music';
