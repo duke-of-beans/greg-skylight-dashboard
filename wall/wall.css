@@ -176,3 +176,17 @@ body:not([data-look="daylight"]) .gn{background:#E6EAF0;color:#14181D}body:not([
 .still .srow:nth-last-child(-n+2):first-of-type .pill,.still .srow:nth-last-child(1):nth-child(-n+2) .pill{max-height:58px}
 .wx+.wx{margin-left:0!important}
 .keys .card{white-space:nowrap;gap:10px}
+/* the map of the house */
+.mapwrap{position:absolute;left:44px;right:44px;top:104px;bottom:24px;display:flex;gap:26px}
+.map{position:relative;width:851px;flex:none;box-sizing:border-box;outline:3px solid var(--wallc)}
+body{--wallc:#14181D}body:not([data-look="daylight"]){--wallc:#8A97A8}
+.rm{position:absolute;box-sizing:border-box;border:3px solid var(--wallc);border-radius:0;background:var(--bg);padding:16px 18px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;font-size:22px;line-height:1.25;color:var(--tx2)}
+.rm b{white-space:nowrap;font-size:25px;font-weight:600;color:var(--tx)}.rm em{font-style:normal;font-size:58px;font-weight:600;line-height:1;letter-spacing:-.04em;color:var(--dadtx);position:absolute;left:112px;top:14px}
+.rm.lit{background:var(--lit)}.rm.on{box-shadow:inset 0 0 0 6px var(--greg)}.rm.quiet{background:var(--bg2)}.rm.quiet b{font-size:22px;font-weight:500;color:var(--tx2)}
+.here{display:flex;align-items:center;gap:8px;margin-top:8px}
+.at{position:absolute;transform:translate(-50%,-50%);pointer-events:none;line-height:0}
+.door{position:absolute;background:var(--bg);pointer-events:none}.door.flat{height:8px;margin-top:-4px}.door.tall{width:8px;margin-left:-4px}
+.rm.porch{padding-top:38px}.rm.hall.on{box-shadow:none;background:var(--dadbg)}.here.low{position:absolute;left:16px;bottom:16px}
+.dn{position:absolute;white-space:nowrap;font-size:18px;color:var(--tx2);pointer-events:none}
+.side{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}.side .card{flex:1;min-height:0;width:100%;border-width:1px;font-size:24px;font-weight:600;flex-direction:row;gap:12px}.side .card.big{flex:1.5;font-size:30px}
+.side .two{flex:1;min-height:0;display:flex;gap:14px}.side .two .card{height:100%;width:0;min-width:0;padding:0;gap:6px;font-size:20px}.side .two .ic{width:26px!important;height:26px!important}.side .grow{flex:1.6;min-height:0;font-size:24px}
