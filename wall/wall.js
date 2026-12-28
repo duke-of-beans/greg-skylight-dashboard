@@ -222,15 +222,15 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     return lists[name].map(function (i) { return '<button class="row' + (i.checked ? ' off' : '') + '" data-item="' + name + ':' + i.id + '"><span class="box">' + (i.checked ? ic('check', 26) : '') + '</span><span class="nm clip">' + esc(i.text) + (i.quantity && i.quantity !== '1' ? ' ×' + esc(i.quantity) : '') + '</span>' + (i.checked ? '<span class="side">' + side + '</span>' : '') + '</button>'; }).join('');
   }
   var APPS = [['com.google.android.youtube', 'YouTube'], ['com.netflix.mediaclient', 'Netflix'], ['com.disney.disneyplus', 'Disney+'], ['com.amazon.avod.thirdpartyclient', 'Prime Video'], ['com.cbs.app', 'Paramount+'], ['com.peacocktv.peacockandroid', 'Peacock'], ['com.tubitv', 'Tubi'], ['tv.pluto.android', 'Pluto TV'], ['com.tribtv.ktla2', 'KTLA'], ['com.google.android.apps.youtube.kids', 'YouTube Kids']];
-  // Neither runs without Google Play, which the Skylight does not have (David, 2026-12-28: take them off that screen).
-  if (!ROOM) APPS = APPS.filter(function (a) { return a[0] !== 'com.peacocktv.peacockandroid' && a[0] !== 'com.google.android.apps.youtube.kids'; });
+  // Only what runs on each screen (David, 2026-12-28). The Skylight has no Google Play, which Peacock and YouTube Kids need;
+  // the bedroom tablet's Appstore no longer connects, so it keeps what it came with.
+  APPS = APPS.filter(function (a) { return ROOM ? /youtube$|avod/.test(a[0]) : !/peacock|youtube\.kids/.test(a[0]); });
   var LISTEN = [['com.amazon.kindle', 'Kindle'], ['com.google.android.apps.maps', 'Maps']], icons = {};
   // The bedroom tablet is Amazon's: some apps go by another name there, and some are only a web page.
   var HERE = { 'com.amazon.avod.thirdpartyclient': 'com.amazon.avod', 'com.google.android.youtube': 'https://m.youtube.com', 'com.google.android.apps.maps': 'https://www.google.com/maps' };
   function onThis(pkg) { return ROOM && HERE[pkg] && !(bridge('hasApp') && Greg.hasApp(pkg)) ? HERE[pkg] : pkg; }
-  function toGet(pkg) { pkg = onThis(pkg); return ROOM && bridge('hasApp') && !/^https/.test(pkg) && !Greg.hasApp(pkg); }
   function appIcon(pkg) { pkg = onThis(pkg); if (/^https/.test(pkg)) pkg = 'com.amazon.cloud9'; if (icons[pkg] === undefined) { icons[pkg] = ''; if (bridge('getAppIcon')) try { icons[pkg] = Greg.getAppIcon(pkg) || ''; } catch (e) {} } return icons[pkg] ? '<img alt="" src="data:image/png;base64,' + icons[pkg] + '" style="width:52px;height:52px;border-radius:12px">' : ''; }
-  function app(a) { return '<button class="card" data-app="' + a[0] + '" style="flex:1;height:104px;border-width:1px;flex-direction:row;font-size:' + (a[1].length > 10 ? 23 : 26) + 'px;font-weight:600;text-align:left">' + appIcon(a[0]) + (toGet(a[0]) ? '<span>' + a[1] + '<br><span style="font-size:18px;font-weight:400;color:var(--tx2)">Get it</span></span>' : a[1]) + '</button>'; }
+  function app(a) { return '<button class="card" data-app="' + a[0] + '" style="flex:1;height:104px;border-width:1px;flex-direction:row;font-size:' + (a[1].length > 10 ? 23 : 26) + 'px;font-weight:600;text-align:left">' + appIcon(a[0]) + a[1] + '</button>'; }
   function kidIcon(t) { t = t.toLowerCase(); return /dress|pj|shirt/.test(t) ? 'shirt' : /teeth|brush/.test(t) ? 'brush' : /breakfast|eat/.test(t) ? 'bowl' : /backpack|bag/.test(t) ? 'bag' : /homework|book|story|read/.test(t) ? 'book' : /snack/.test(t) ? 'apple' : 'star'; }
 
   var HOME = {}; // what house.js puts on the home page
@@ -281,9 +281,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     },
     entertainment: function () {
       // The Music page plays in the kitchen, so in the bedroom Music is this tablet's own.
-      function MUSIC() { return bridge('hasApp') && Greg.hasApp('com.spotify.music') ? 'com.spotify.music' : 'com.amazon.mp3'; }
-      return '<section style="position:absolute;left:44px;right:44px;top:254px"><h2>Open here<span style="font-size:21px;font-weight:400;color:var(--tx2);margin-left:18px">The round button on the screen brings you back.</span></h2><div style="display:grid;grid-template-columns:repeat(' + (ROOM ? 5 : 4) + ',minmax(0,1fr));gap:14px;margin-top:12px">' + APPS.map(app).join('') + '</div>'
-        + '<div style="display:flex;gap:14px;margin-top:20px"><button class="card" ' + (ROOM ? 'data-app="' + MUSIC() + '"' : 'data-go="music"') + ' style="flex:1;height:104px;border-width:1px;flex-direction:row;font-size:26px;font-weight:600">' + ic('music', 44, 'color:var(--gregtx)') + 'Music</button>' + LISTEN.map(app).join('') + '</div></section>';
+      return '<section style="position:absolute;left:44px;right:44px;top:254px"><h2>Open here<span style="font-size:21px;font-weight:400;color:var(--tx2);margin-left:18px">The round button on the screen brings you back.</span></h2><div style="display:grid;grid-template-columns:repeat(' + (ROOM ? 2 : 4) + ',minmax(0,1fr));gap:14px;margin-top:12px">' + APPS.map(app).join('') + '</div>'
+        + '<div style="display:flex;gap:14px;margin-top:20px"><button class="card" ' + (ROOM ? 'data-app="com.amazon.mp3"' : 'data-go="music"') + ' style="flex:1;height:104px;border-width:1px;flex-direction:row;font-size:26px;font-weight:600">' + ic('music', 44, 'color:var(--gregtx)') + 'Music</button>' + LISTEN.map(app).join('') + '</div></section>';
     },
     settings: function (now) {
       function pick(key, v) { return '<button class="soft" data-do="pick:' + key + '">' + esc(v) + '</button>'; }
@@ -402,7 +401,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     // The Skylight has no Google Play, and YouTube's own app closes itself without it; the website plays.
     if (!ROOM && pkg === 'com.google.android.youtube') pkg = HERE[pkg];
     if (!bridge('launchApp')) return toast(ROOM ? 'This tablet needs its update before it can open apps.' : 'Apps open on the wall itself.');
-    if (/^https/.test(pkg)) Greg.launchUrl(pkg); else { if (toGet(pkg)) toast('Not on this tablet yet. Opening the Appstore.'); Greg.launchApp(pkg); }
+    if (/^https/.test(pkg)) Greg.launchUrl(pkg); else Greg.launchApp(pkg);
   }
   function find(name, id) { return lists[name].filter(function (i) { return i.id === id; })[0]; }
 
