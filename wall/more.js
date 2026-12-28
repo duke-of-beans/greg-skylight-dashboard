@@ -106,7 +106,7 @@
   };
 
   // ── The TV ────────────────────────────────────────────────
-  TITLES.tv = 'Living room TV';
+  TITLES.tv = 'David\'s TV';
   var box = null, boxErr = '';
   W.OPEN.tv = function () { if (window.__still) return; W.ask('tv', 15000).then(function (t) { box = t; boxErr = ''; W.draw(); }, function (e) { boxErr = W.why(e); W.draw(); }); };
   X.tv = function (k) { W.act('tv_key', { key: k }, 9000).catch(function (e) { W.toast(W.why(e)); }); };
