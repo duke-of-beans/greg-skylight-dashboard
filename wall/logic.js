@@ -24,6 +24,11 @@ var Wall = (function () {
     var last = e.end && e.end > e.start ? e.end : null; // all-day ends are exclusive
     return e.start <= key && (last ? key < last : key === e.start);
   }
+  // "All day", or "Until Jan 3" for one that runs on. All-day ends are exclusive.
+  function allDayWords(e) {
+    var last = e.end > e.start ? addDays(when(e.end), -1) : when(e.start);
+    return dayKey(last) > e.start ? 'Until ' + MONTHS[last.getMonth()].slice(0, 3) + ' ' + last.getDate() : 'All day';
+  }
   function eventsOn(events, d) {
     var key = dayKey(d);
     return events.filter(function (e) { return onDay(e, key); })
@@ -136,7 +141,7 @@ var Wall = (function () {
   }
 
   return { shareBirthdays: shareBirthdays, yearsAgo: yearsAgo, albumOrder: albumOrder, countdowns: countdowns, stepMinutes: stepMinutes, DAYS: DAYS, MONTHS: MONTHS, dayKey: dayKey, addDays: addDays, when: when, clock: clock, clockAp: clockAp, dayPhrase: dayPhrase,
-    monthDay: monthDay, onDay: onDay, eventsOn: eventsOn, isAhead: isAhead, nextEvent: nextEvent, until: until, reminders: reminders, homeMode: homeMode,
+    monthDay: monthDay, allDayWords: allDayWords, onDay: onDay, eventsOn: eventsOn, isAhead: isAhead, nextEvent: nextEvent, until: until, reminders: reminders, homeMode: homeMode,
     following: following, label: label, inWindow: inWindow, look: look, routineNow: routineNow, two: two };
 })();
 if (typeof module !== 'undefined') module.exports = Wall;
