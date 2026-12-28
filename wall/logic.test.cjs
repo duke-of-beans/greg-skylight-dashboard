@@ -97,3 +97,11 @@ test('a reminder rings from its moment for ten minutes, and Dad\'s stay out of D
   assert.deepEqual(W.reminders(all, now, false).map((e) => e.title), [r.title, dad.title]);
   assert.deepEqual(W.reminders(all, now, true).map((e) => e.title), [r.title]);
 });
+
+test('an event over several days says how long it runs, and shows on each of them', () => {
+  const trip = { ...ev('Trip', '2026-12-30'), end: '2027-01-04' }, one = { ...ev('Trash day', '2026-12-30'), end: '2026-12-31' };
+  assert.equal(W.allDayWords(trip), 'Until Jan 3');
+  assert.equal(W.allDayWords(one), 'All day');
+  assert.equal(W.allDayWords(ev('Old', '2026-12-30')), 'All day');
+  assert.deepEqual(['2026-12-29', '2026-12-30', '2027-01-03', '2027-01-04'].map((k) => W.onDay(trip, k)), [false, true, true, false]);
+});

@@ -291,6 +291,11 @@ var Wall = (function () {
     var last = e.end && e.end > e.start ? e.end : null; // all-day ends are exclusive
     return e.start <= key && (last ? key < last : key === e.start);
   }
+  // "All day", or "Until Jan 3" for one that runs on. All-day ends are exclusive.
+  function allDayWords(e) {
+    var last = e.end > e.start ? addDays(when(e.end), -1) : when(e.start);
+    return dayKey(last) > e.start ? 'Until ' + MONTHS[last.getMonth()].slice(0, 3) + ' ' + last.getDate() : 'All day';
+  }
   function eventsOn(events, d) {
     var key = dayKey(d);
     return events.filter(function (e) { return onDay(e, key); })
@@ -403,7 +408,7 @@ var Wall = (function () {
   }
 
   return { shareBirthdays: shareBirthdays, yearsAgo: yearsAgo, albumOrder: albumOrder, countdowns: countdowns, stepMinutes: stepMinutes, DAYS: DAYS, MONTHS: MONTHS, dayKey: dayKey, addDays: addDays, when: when, clock: clock, clockAp: clockAp, dayPhrase: dayPhrase,
-    monthDay: monthDay, onDay: onDay, eventsOn: eventsOn, isAhead: isAhead, nextEvent: nextEvent, until: until, reminders: reminders, homeMode: homeMode,
+    monthDay: monthDay, allDayWords: allDayWords, onDay: onDay, eventsOn: eventsOn, isAhead: isAhead, nextEvent: nextEvent, until: until, reminders: reminders, homeMode: homeMode,
     following: following, label: label, inWindow: inWindow, look: look, routineNow: routineNow, two: two };
 })();
 if (typeof module !== 'undefined') module.exports = Wall;
@@ -729,22 +734,28 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   }
   var draft = null;
   function eventSheet(day) {
-    draft = { title: '', who: 'dad', date: day || Wall.dayKey(T()), h: null, m: 0 };
+    draft = { title: '', who: 'dad', date: day || Wall.dayKey(T()), end: '', h: null, m: 0 };
     sheet(function () {
+      var done = '<button class="pill go" data-do="saveevent" style="width:100%;margin-top:18px">Put it on the wall</button>';
       var now = T(), h = sheetHead('Add an event') + '<input class="field" id="evtitle" autocomplete="off" maxlength="80" aria-label="What is it" placeholder="What is it?" value="' + esc(draft.title) + '">';
       h += '<div class="chips" style="margin-top:16px">' + ['dad', 'david', 'kids', 'family'].map(function (w) { return '<button class="soft' + (draft.who === w ? ' on' : '') + '" data-ev="who:' + w + '">' + dot(w) + WHO[w] + '</button>'; }).join('') + '</div><div class="chips" style="margin-top:16px">';
-      for (var i = 0; i < 7; i++) { var d = Wall.addDays(now, i), k = Wall.dayKey(d); h += '<button class="soft' + (draft.date === k ? ' on' : '') + '" data-ev="date:' + k + '">' + (i ? Wall.DAYS[d.getDay()].slice(0, 3) + ' ' + d.getDate() : 'Today') + '</button>'; }
-      h += '<input type="date" class="soft" id="evdate" aria-label="Another day" value="' + draft.date + '"></div><div class="chips" style="margin-top:16px"><button class="soft' + (draft.h == null ? ' on' : '') + '" data-ev="h:">All day</button>';
+      function days(key, from) { var c = ''; for (var i = 0; i < 7; i++) { var d = Wall.addDays(from, i), k = Wall.dayKey(d); c += '<button class="soft' + (draft[key] === k ? ' on' : '') + '" data-ev="' + key + ':' + k + '">' + (k === Wall.dayKey(now) ? 'Today' : Wall.DAYS[d.getDay()].slice(0, 3) + ' ' + d.getDate()) + '</button>'; } return c; }
+      var first = Wall.when(draft.date), last = draft.end && Wall.when(draft.end);
+      h += days('date', now) + '<input type="date" class="soft" id="evdate" aria-label="Another day" value="' + draft.date + '"><button class="soft' + (last ? ' on' : '') + '" aria-pressed="' + !!last + '" data-ev="end:' + (last ? '' : Wall.dayKey(Wall.addDays(first, 1))) + '">' + ic('cal', 24) + 'Several days</button></div>';
+      if (last) return h + '<h2 style="margin-top:14px">Until ' + Wall.DAYS[last.getDay()] + ', ' + Wall.monthDay(last) + '</h2><div class="chips" style="margin-top:8px">' + days('end', Wall.addDays(first, 1)) + '<input type="date" class="soft" id="evend" aria-label="Another last day" min="' + Wall.dayKey(Wall.addDays(first, 1)) + '" value="' + draft.end + '"></div>' + done;
+      h += '<div class="chips" style="margin-top:16px"><button class="soft' + (draft.h == null ? ' on' : '') + '" data-ev="h:">All day</button>';
       for (var q = 7; q < 21; q++) h += '<button class="soft' + (draft.h === q ? ' on' : '') + '" data-ev="h:' + q + '">' + (q % 12 || 12) + (q < 12 ? ' AM' : ' PM') + '</button>';
       if (draft.h != null) h += '</div><div class="chips" style="margin-top:16px">' + [0, 15, 30, 45].map(function (m) { return '<button class="soft' + (draft.m === m ? ' on' : '') + '" data-ev="m:' + m + '">' + (draft.h % 12 || 12) + ':' + Wall.two(m) + '</button>'; }).join('');
-      return h + '</div><button class="pill go" data-do="saveevent" style="width:100%;margin-top:22px">Put it on the wall</button>';
+      return h + '</div>' + done;
     });
   }
+  // Who, the first day or the last day. An event over several days is all day and ends after it starts.
+  function pickDate(key, v) { draft[key] = v; if (draft.end) { draft.h = null; if (draft.end <= draft.date) draft.end = Wall.dayKey(Wall.addDays(Wall.when(draft.date), 1)); } }
   function daySheet(key) {
     var d = Wall.when(key);
     sheet(function () {
       var l = Wall.eventsOn(events(), d);
-      return sheetHead(Wall.DAYS[d.getDay()] + ', ' + Wall.monthDay(d)) + (l.map(function (e) { return '<div class="row" style="padding:12px 0;align-items:flex-start">' + '<span style="padding-top:11px">' + dot(e.who) + '</span><span style="width:130px;flex:none;color:var(--tx2);padding-top:2px">' + (e.allDay ? 'All day' : Wall.clockAp(Wall.when(e.start))) + '</span><span style="min-width:0"><span style="font-size:30px;font-weight:600">' + esc(e.title) + '</span>' + (detail(e) ? '<br><span style="color:var(--tx2)">' + esc(detail(e)) + '</span>' : '') + '</span>' + (/^(wall|voice)-/.test(e.id) ? '<button class="soft side" data-do="dropevent:' + esc(e.id) + '">Remove</button>' : '<span class="side ' + e.who + 'c">' + WHO[e.who] + '</span>') + '</div>'; }).join('') || '<div class="empty" style="font-size:28px">Nothing scheduled.</div>') + '<button class="pill" data-do="eventon:' + key + '" style="margin-top:20px">' + ic('plus') + 'Add an event</button>';
+      return sheetHead(Wall.DAYS[d.getDay()] + ', ' + Wall.monthDay(d)) + (l.map(function (e) { return '<div class="row" style="padding:12px 0;align-items:flex-start">' + '<span style="padding-top:11px">' + dot(e.who) + '</span><span style="width:130px;flex:none;color:var(--tx2);padding-top:2px">' + (e.allDay ? Wall.allDayWords(e) : Wall.clockAp(Wall.when(e.start))) + '</span><span style="min-width:0"><span style="font-size:30px;font-weight:600">' + esc(e.title) + '</span>' + (detail(e) ? '<br><span style="color:var(--tx2)">' + esc(detail(e)) + '</span>' : '') + '</span>' + (/^(wall|voice)-/.test(e.id) ? '<button class="soft side" data-do="dropevent:' + esc(e.id) + '">Remove</button>' : '<span class="side ' + e.who + 'c">' + WHO[e.who] + '</span>') + '</div>'; }).join('') || '<div class="empty" style="font-size:28px">Nothing scheduled.</div>') + '<button class="pill" data-do="eventon:' + key + '" style="margin-top:20px">' + ic('plus') + 'Add an event</button>';
     });
   }
   function pickSheet(key) {
@@ -822,7 +833,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     undo: function () { $('toast').classList.remove('on'); if (undo) undo(); undo = null; },
     clear: function (name) { var ids = lists[name].filter(function (i) { return i.checked; }).map(function (i) { return i.id; }); if (!ids.length) return; lists[name] = lists[name].filter(function (i) { return !i.checked; }); draw(); change1(name, ids, { bought: true }); toast(name === 'shopping' ? 'Taken off the list' : 'Cleared', function () { change1(name, ids, { bought: false }); }); },
     note: function () { sheet(function () { return sheetHead('Leave a note') + '<form data-form="note" style="display:flex;gap:14px"><input class="field" autocomplete="off" maxlength="160" aria-label="The note" placeholder="Bring your insurance card"><button class="pill go" type="submit">Leave it</button></form>'; }); },
-    saveevent: function () { draft.title = $('evtitle').value; changeHome({ add_event: { title: draft.title, who: draft.who, date: draft.date, time: draft.h == null ? null : Wall.two(draft.h) + ':' + Wall.two(draft.m) } }).then(function (r) { closeSheet(); toast(/^wall-g:/.test(r.made.id) ? 'It is on the wall and in Google Calendar' : 'It is on the wall', function () { DO.dropevent(r.made.id); }); }, function (e) { toast(why(e)); }); },
+    saveevent: function () { draft.title = $('evtitle').value; changeHome({ add_event: { title: draft.title, who: draft.who, date: draft.date, end_date: draft.end || null, time: draft.h == null ? null : Wall.two(draft.h) + ':' + Wall.two(draft.m) } }).then(function (r) { closeSheet(); toast(/^wall-g:/.test(r.made.id) ? 'It is on the wall and in Google Calendar' : 'It is on the wall', function () { DO.dropevent(r.made.id); }); }, function (e) { toast(why(e)); }); },
     dropevent: function (id) { changeHome({ remove_event: id }).then(function () { closeSheet(); toast('Removed'); }, function () { toast('That did not save.'); }); },
     wifi: function () { openApp('com.android.settings'); }, recheck: function () { toast('Checking the calendars'); fetchHome().then(function () { toast(online.home ? 'Calendars checked' : 'The wall cannot reach its computer'); }); }, 
     // The kiosk app opens this page from memory, where a plain reload comes back blank.
@@ -847,7 +858,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     else if (d.lookPick) { set.auto = false; change('look', d.lookPick); }
     else if (d.set) { a = d.set.split('='); change(a[0], a[0] === 'frameAfter' ? +a[1] : a[1]); closeSheet(); }
     else if (d.quick) { a = d.quick.split(':'); addTo(a[0], a[1], a[0] === 'dinner'); if (a[0] === 'dinner') closeSheet(); else t.remove(); }
-    else if (d.ev) { a = d.ev.split(':'); draft.title = $('evtitle').value; if (a[0] === 'h') draft.h = a[1] === '' ? null : +a[1]; else if (a[0] === 'm') draft.m = +a[1]; else draft[a[0]] = a[1]; redrawSheet(); }
+    else if (d.ev) { a = d.ev.split(':'); draft.title = $('evtitle').value; if (a[0] === 'h') draft.h = a[1] === '' ? null : +a[1]; else if (a[0] === 'm') draft.m = +a[1]; else pickDate(a[0], a[1]); redrawSheet(); }
     else if (d.note) { var n = (home.notes || []).filter(function (x) { return x.id === d.note; })[0]; if (n) sheet(function () { return sheetHead('Note') + '<p style="font-size:38px;font-weight:600;line-height:1.25">' + esc(n.text) + '</p><button class="pill" data-do="dropnote:' + esc(n.id) + '" style="margin-top:24px">Take it down</button>'; }); }
     else if (d.beast) { say(d.beast + '. ' + BEASTS[d.beast][0]); tone(d.beast === 'Cow' ? 130 : d.beast === 'Duck' ? 440 : 330, 0, 0.35); t.style.transform = 'scale(1.06)'; setTimeout(function () { t.style.transform = ''; }, 220); }
     else if (d.shape) { if (d.shape === want) { [523, 659, 784].forEach(function (f, i) { tone(f, i * 0.1, 0.5); }); say('Yes!'); if (++right % 5 === 0 && WALL.sticker) WALL.sticker(); newShapes(); setTimeout(drawShapes, 900); } else { tone(196, 0, 0.3); } }
@@ -861,7 +872,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     addTo(name, v); f.value = ''; if (name === 'dinner') closeSheet();
   });
   document.addEventListener('input', function (e) { if (e.target.id === 'bright') { set.bright = +e.target.value; save('settings', set); $('shade').style.opacity = (100 - set.bright) / 100; } });
-  document.addEventListener('change', function (e) { if (e.target.id === 'evdate' && e.target.value) { draft.title = $('evtitle').value; draft.date = e.target.value; redrawSheet(); } });
+  document.addEventListener('change', function (e) { if (/^ev(date|end)$/.test(e.target.id) && e.target.value) { draft.title = $('evtitle').value; pickDate(e.target.id.slice(2), e.target.value); redrawSheet(); } });
   document.addEventListener('pointerdown', function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-key'); if (k) { tone(+k, 0, 1.1); e.target.style.filter = 'brightness(1.25)'; setTimeout(function () { e.target.style.filter = ''; }, 180); } }, { passive: true });
   // A touch on the photos, or talking to Greg, brings the wall up. The touch never
   // presses what is underneath.
