@@ -43,6 +43,10 @@ var Wall = (function () {
     }
     return first;
   }
+  // Reminders whose moment has come, for ten minutes. Dad's do not ring in David's room.
+  function reminders(events, now, room) {
+    return events.filter(function (e) { var late = now - when(e.start); return !e.allDay && /^reminder:/i.test(e.title) && late >= 0 && late < 10 * MIN && !(room && e.who === 'dad'); });
+  }
   function until(e, now) {
     var ms = when(e.start) - now, mins = Math.round(ms / MIN);
     if (mins <= 0) return 'now';
@@ -132,7 +136,7 @@ var Wall = (function () {
   }
 
   return { shareBirthdays: shareBirthdays, yearsAgo: yearsAgo, albumOrder: albumOrder, countdowns: countdowns, stepMinutes: stepMinutes, DAYS: DAYS, MONTHS: MONTHS, dayKey: dayKey, addDays: addDays, when: when, clock: clock, clockAp: clockAp, dayPhrase: dayPhrase,
-    monthDay: monthDay, onDay: onDay, eventsOn: eventsOn, isAhead: isAhead, nextEvent: nextEvent, until: until, homeMode: homeMode,
+    monthDay: monthDay, onDay: onDay, eventsOn: eventsOn, isAhead: isAhead, nextEvent: nextEvent, until: until, reminders: reminders, homeMode: homeMode,
     following: following, label: label, inWindow: inWindow, look: look, routineNow: routineNow, two: two };
 })();
 if (typeof module !== 'undefined') module.exports = Wall;

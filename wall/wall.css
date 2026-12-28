@@ -109,9 +109,10 @@ h2{font-size:26px;font-weight:600;line-height:1.3}
 #askbar{position:absolute;left:44px;right:44px;bottom:24px;display:none;gap:14px}.asking #askbar{display:flex}.asking #body>section{bottom:112px!important}
 .roomy .lrow{font-size:30px;padding:15px 0}.roomy .lrow .tm{width:140px;font-size:26px}
 /* things on the stove, whatever page is up */
-#kitchentimers{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:58;display:flex;gap:12px}
-#kitchentimers button{height:60px;padding:0 24px;border-radius:100px;background:var(--tx);color:var(--bg);font-weight:600;font-size:26px;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:12px;box-shadow:0 4px 16px rgba(0,0,0,.3)}
-#kitchentimers button.done{background:#FB923C;color:#14181D}
+#kitchentimers{position:fixed;left:490px;right:256px;top:20px;z-index:58;display:flex;flex-wrap:wrap;justify-content:center;gap:12px;pointer-events:none}
+#kitchentimers button{pointer-events:auto;max-width:100%;height:60px;padding:0 24px;border-radius:100px;background:var(--tx);color:var(--bg);font-weight:600;font-size:26px;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:12px;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+#kitchentimers button.done{background:#FB923C;color:#14181D;height:84px;font-size:36px}
+#kitchentimers .tname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .big-step{font-size:52px;font-weight:600;line-height:1.22;letter-spacing:-.015em}
 .pad{display:grid;grid-template-columns:repeat(3,96px);grid-auto-rows:96px;gap:12px}.pad button,.round{border-radius:50%;border:1px solid var(--line);background:var(--bg2);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:24px}
 .pad button:active,.round:active{transform:scale(.95)}
@@ -151,7 +152,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;heigh
 .chalk-btn{padding:12px 24px;border-radius:8px;background:var(--bg2);border:1px solid var(--line)}
 .timer-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:24px}
 .timer-face{font-size:180px;font-weight:600;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.timer-face.done{color:var(--greg)}
-.timer-ring{width:320px;height:320px;position:absolute;pointer-events:none}.timer-ring circle{fill:none;stroke-width:6;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%}.timer-ring .bg{stroke:var(--line)}.timer-ring .fg{stroke:var(--greg)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* the house */
 body{--lit:#FFF6D6;--off:#B42318}body:not([data-look="daylight"]){--lit:#3B3420;--off:#FDA29B}
