@@ -33,6 +33,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   // Sentinel's own words are written for people; anything else becomes one plain line.
   function why(e) { return /fetch|abort|HTTP|network/i.test(e.message) ? 'That did not save. The wall cannot reach its computer.' : e.message; }
   var P = {
+    house: '<path d="M4 11 12 4l8 7v9H4ZM10 20v-6h4v6"/>',
     cake: '<path d="M4 20v-7h16v7M3 20h18M4 16c2 1.500 3.500 1.500 5.300 0s3.500-1.500 5.400 0 3.300 1.500 5.300 0M8 13v-3M12 13v-3M16 13v-3M8 6.500v.5M12 6.500v.5M16 6.500v.5"/>',
     back: '<path d="m14 6-6 6 6 6"/>', basket: '<path d="M4 10h16l-1.600 9H5.600ZM8 10l3-6M16 10l-3-6"/>', star: '<path d="m12 3 2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8Z"/>',
     cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>', tv: '<rect x="3" y="5" width="18" height="13" rx="2"/><path d="m10 9 4.500 2.500L10 14ZM8 21h8"/>', greg: '<path d="M4 5h16v11H10l-5 4v-4H4Z"/>',
@@ -49,7 +50,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   // ── State ─────────────────────────────────────────────────
   var set = Object.assign({ look: 'daylight', auto: false, day: 'daylight', night: 'slate', bright: 100, offFrom: '00:00', offTo: '05:30', overnight: ROOM ? 'black' : 'photos', frameAfter: 3, names: 'srjr', greg: false, sentinel: 'https://192.168.1.207:9443' }, load('settings', {}));
   var home = load('home', { events: [], notes: [], calendars: [] }), wx = load('weather', null);
-  var lists = load('lists', { shopping: [], house: [], dinner: [] }), kid = load('kid', { day: '', routines: [], done: [], extras: [], earned: [] }), tv = null, recipes = load('recipes', []), shows = load('shows', []);
+  var lists = load('lists', { shopping: [], house: [], dinner: [] }), kid = load('kid', { day: '', routines: [], done: [], extras: [], earned: [] }), recipes = load('recipes', []), shows = load('shows', []);
   var touched = Date.now(), view = 'home', calendarOpen = false, monthOpen = false, idle = null, wokenUntil = 0, online = { home: null };
   function events() { return Wall.shareBirthdays(home.events || []); }
   function T() { return window.__now ? new Date(window.__now) : new Date(); }
@@ -93,7 +94,6 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     draw(); redrawSheet(); act(op, { id: id, on: i < 0 }).then(fetchHouse, function (e) { toast(why(e)); fetchHouse(); });
     return i < 0;
   }
-  function fetchTv() { get(set.sentinel + '/v1/roku-state', 6000).then(function (t) { tv = t; draw(); }, function () { tv = null; draw(); }); }
 
   // ── Photos ────────────────────────────────────────────────
   var shots = [], shot = -1, face = 0; // each { url, w, h, taken }
@@ -163,10 +163,11 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     all('[data-date]').forEach(function (e) { put(e, Wall.monthDay(now)); });
     var fresh = wx && Date.now() - wx.at < 3 * 3600000;
     all('[data-weather]').forEach(function (e) { put(e, fresh ? ic(wx.icon === 'sun' && !Wall.inWindow(now, wx.rise, wx.set) ? 'moon' : wx.icon) + wx.t + '°' : ''); });
+    all('[data-inside]').forEach(function (e) { put(e, HOME.inside ? HOME.inside() : ''); });
     var look = Wall.look(set, now, wx); if (document.body.getAttribute('data-look') !== look) document.body.setAttribute('data-look', look);
     $('shade').style.opacity = (100 - set.bright) / 100;
     if (view === 'home') drawHome(now); else drawPage(now);
-    put($('nav'), [['household', 'basket', 'Household'], ['kids', 'star', 'Kids'], ['plan', 'cal', 'Plan &amp; Remember'], ['entertainment', 'tv', 'Entertainment']].map(function (n) { return '<button class="pill" data-go="' + n[0] + '">' + ic(n[1]) + n[2] + '</button>'; }).join('') + (set.greg ? '<button class="pill greg" data-do="greg">' + ic('greg') + 'Greg</button>' : ''));
+    put($('nav'), [['household', 'basket', 'Household'], ['kids', 'star', 'Kids'], ['plan', 'cal', 'Plan &amp; Remember'], ['entertainment', 'tv', 'Watch']].map(function (n) { return '<button class="pill" data-go="' + n[0] + '">' + ic(n[1]) + n[2] + '</button>'; }).join('') + (set.greg ? '<button class="pill greg" data-do="greg">' + ic('greg') + 'Greg</button>' : ''));
     // Left alone, the wall is only photos, day and night: no clock, no words. Anything within the hour
     // keeps the day's list up instead, so an appointment is never behind a photo.
     var late = Wall.inWindow(now, set.offFrom, set.offTo) && Date.now() > wokenUntil, dark = late && (set.overnight === 'clock' || set.overnight === 'black');
@@ -189,7 +190,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
       if (online.home === false && !(home.events || []).length) h = '<span style="font-size:30px;font-weight:600;color:var(--tx2)">Calendar</span><span class="t long">Waiting for the calendar</span><span class="d">' + ic('wifi', 34) + 'It will appear here by itself.</span>';
     }
     put($('headline'), h);
-    put($('coming'), Wall.following(ev, now, next, 3).map(function (f) {
+    var low = HOME.low && HOME.low(now); $('coming').classList.toggle('tvs', !!low);
+    put($('coming'), low || Wall.following(ev, now, next, 3).map(function (f) {
       var e = f.event;
       return '<button data-do="calendar"><span style="display:flex;align-items:center;gap:10px;font-size:22px;color:var(--tx2)">' + dot(e.who) + Wall.label(e, f.day, now) + '</span><span class="clip2" style="font-size:26px;font-weight:500;line-height:1.2">' + esc(e.title) + '</span><span class="' + e.who + 'c" style="font-size:20px">' + WHO[e.who] + '</span></button>';
     }).join(''));
@@ -224,14 +226,15 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   function onThis(pkg) { return ROOM && HERE[pkg] && !(bridge('hasApp') && Greg.hasApp(pkg)) ? HERE[pkg] : pkg; }
   function toGet(pkg) { pkg = onThis(pkg); return ROOM && bridge('hasApp') && !/^https/.test(pkg) && !Greg.hasApp(pkg); }
   function appIcon(pkg) { pkg = onThis(pkg); if (/^https/.test(pkg)) pkg = 'com.amazon.cloud9'; if (icons[pkg] === undefined) { icons[pkg] = ''; if (bridge('getAppIcon')) try { icons[pkg] = Greg.getAppIcon(pkg) || ''; } catch (e) {} } return icons[pkg] ? '<img alt="" src="data:image/png;base64,' + icons[pkg] + '" style="width:52px;height:52px;border-radius:12px">' : ''; }
-  function app(a) { return '<button class="card" data-app="' + a[0] + '" style="flex:1;height:118px;border-width:1px;flex-direction:row;font-size:' + (a[1].length > 10 ? 23 : 26) + 'px;font-weight:600;text-align:left">' + appIcon(a[0]) + (toGet(a[0]) ? '<span>' + a[1] + '<br><span style="font-size:18px;font-weight:400;color:var(--tx2)">Get it</span></span>' : a[1]) + '</button>'; }
+  function app(a) { return '<button class="card" data-app="' + a[0] + '" style="flex:1;height:104px;border-width:1px;flex-direction:row;font-size:' + (a[1].length > 10 ? 23 : 26) + 'px;font-weight:600;text-align:left">' + appIcon(a[0]) + (toGet(a[0]) ? '<span>' + a[1] + '<br><span style="font-size:18px;font-weight:400;color:var(--tx2)">Get it</span></span>' : a[1]) + '</button>'; }
   function kidIcon(t) { t = t.toLowerCase(); return /dress|pj|shirt/.test(t) ? 'shirt' : /teeth|brush/.test(t) ? 'brush' : /breakfast|eat/.test(t) ? 'bowl' : /backpack|bag/.test(t) ? 'bag' : /homework|book|story|read/.test(t) ? 'book' : /snack/.test(t) ? 'apple' : 'star'; }
 
+  var HOME = {}; // what house.js puts on the home page
   var PAGES = {
     household: function (now) {
       var dinner = lists.dinner.filter(function (d) { return Wall.dayKey(new Date(d.created_at)) === Wall.dayKey(now); }).pop();
       var cart = lists.shopping.filter(function (i) { return i.checked; }).length, did = lists.house.filter(function (i) { return i.checked; }).length;
-      return '<section style="position:absolute;left:44px;top:116px;width:640px"><h2>Shopping</h2><div class="scroll" style="height:432px;margin-top:4px">' + (items('shopping', 'In cart') || '<div class="empty">Nothing on the list.</div>') + '</div><div style="display:flex;gap:14px;margin-top:18px"><button class="pill" style="flex:1" data-do="add:shopping">' + ic('plus') + 'Add something</button>' + (cart ? '<button class="pill" data-do="clear:shopping">' + ic('check') + 'Bought ' + (cart === 1 ? 'it' : 'all ' + cart) + '</button>' : '') + '</div></section>'
+      return '<section style="position:absolute;left:44px;top:104px;width:640px"><div style="display:flex;align-items:center;justify-content:space-between"><h2>Shopping</h2><button class="soft" data-go="hub">' + ic('house', 24) + 'The house</button></div><div class="scroll" style="height:432px;margin-top:4px">' + (items('shopping', 'In cart') || '<div class="empty">Nothing on the list.</div>') + '</div><div style="display:flex;gap:14px;margin-top:18px"><button class="pill" style="flex:1" data-do="add:shopping">' + ic('plus') + 'Add something</button>' + (cart ? '<button class="pill" data-do="clear:shopping">' + ic('check') + 'Bought ' + (cart === 1 ? 'it' : 'all ' + cart) + '</button>' : '') + '</div></section>'
         + '<section style="position:absolute;left:740px;top:116px;width:496px"><div style="display:flex;align-items:center;justify-content:space-between"><h2>Dinner tonight</h2><button class="soft" data-go="cookbook">' + ic('book', 24) + 'Cookbook</button></div><button class="panel" data-do="add:dinner" style="display:flex;align-items:center;gap:22px;width:100%;margin-top:12px">' + ic('pot', 54, 'color:var(--dadtx)') + '<span class="clip2" style="font-size:' + (dinner ? 34 : 28) + 'px;font-weight:600;line-height:1.15">' + (dinner ? esc(dinner.text) : 'Tap to say what it is') + '</span></button>'
         + '<h2 style="margin-top:22px">Around the house</h2><div class="scroll" style="height:236px;margin-top:4px">' + (items('house', 'Done') || '<div class="empty">All done.</div>') + '</div><div style="display:flex;gap:14px;margin-top:18px"><button class="pill" style="flex:1" data-do="add:house">' + ic('plus') + 'Add a job</button>' + (did ? '<button class="pill" data-do="clear:house">Clear done</button>' : '') + '</div></section>';
     },
@@ -275,11 +278,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     entertainment: function () {
       // The Music page plays in the kitchen, so in the bedroom Music is this tablet's own.
       function MUSIC() { return bridge('hasApp') && Greg.hasApp('com.spotify.music') ? 'com.spotify.music' : 'com.amazon.mp3'; }
-      var on = tv && !tv.error && tv.tv_on, line = !tv || tv.error ? 'Not connected' : on && tv.is_playing_content ? 'Playing ' + esc(tv.app) : on ? 'On' + (tv.app ? ', ' + esc(tv.app) + ' was last' : '') : 'Off';
-      return '<section style="position:absolute;left:44px;right:44px;top:116px"><h2>Watch here</h2><div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin-top:12px">' + APPS.map(app).join('') + '</div></section>'
-        + '<section style="position:absolute;left:44px;top:446px;width:720px"><h2>Listen, read, look up</h2><div style="display:flex;gap:16px;margin-top:12px"><button class="card" ' + (ROOM ? 'data-app="' + MUSIC() + '"' : 'data-go="music"') + ' style="flex:1;height:118px;border-width:1px;flex-direction:row;font-size:26px;font-weight:600">' + ic('music', 44, 'color:var(--gregtx)') + 'Music</button>' + LISTEN.map(app).join('') + '</div></section>'
-        + '<section style="position:absolute;left:804px;top:446px;width:432px"><h2>' + esc(WHO.david) + '\'s TV</h2><button class="panel" data-go="tv" style="margin-top:12px;width:100%;height:118px;display:flex;align-items:center;gap:22px">' + ic('tv', 44) + '<div style="min-width:0"><div style="font-size:28px;font-weight:600">In his bedroom</div><div class="clip" style="font-size:22px;color:var(--tx2)">' + line + '</div></div></button></section>'
-        + '<div style="position:absolute;left:44px;right:44px;top:622px;font-size:22px;color:var(--tx2)">To come back here, press the round button that floats on the screen.</div>';
+      return '<section style="position:absolute;left:44px;right:44px;top:254px"><h2>Open here<span style="font-size:21px;font-weight:400;color:var(--tx2);margin-left:18px">The round button on the screen brings you back.</span></h2><div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:12px">' + APPS.map(app).join('') + '</div>'
+        + '<div style="display:flex;gap:14px;margin-top:20px"><button class="card" ' + (ROOM ? 'data-app="' + MUSIC() + '"' : 'data-go="music"') + ' style="flex:1;height:104px;border-width:1px;flex-direction:row;font-size:26px;font-weight:600">' + ic('music', 44, 'color:var(--gregtx)') + 'Music</button>' + LISTEN.map(app).join('') + '</div></section>';
     },
     settings: function (now) {
       function pick(key, v) { return '<button class="soft" data-do="pick:' + key + '">' + esc(v) + '</button>'; }
@@ -380,14 +380,14 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     $('home').classList.toggle('on', v === 'home'); $('page').classList.toggle('on', v !== 'home'); $('page').classList.toggle('asking', v === 'askgreg');
     $('body')._h = null; if (!alone) stir(); draw();
     if (window.__still) return;
-    if (v === 'household' || v === 'kids' || v === 'cookbook') fetchHouse(); if (OPEN[v]) OPEN[v](); if (v === 'entertainment') fetchTv(); if (v === 'plan' || v === 'settings') fetchHome();
+    if (v === 'household' || v === 'kids' || v === 'cookbook') fetchHouse(); if (OPEN[v]) OPEN[v](); if (v === 'plan' || v === 'settings') fetchHome();
   }
   var OPEN = {}; // what a page fetches when it is opened (more.js adds its own)
   // Only a person counts as a touch. The wall putting itself back to its home page
   // must not, or the photos never get their turn.
   function stir() {
     touched = Date.now();
-    clearTimeout(idle); idle = setTimeout(function () { closeSheet(); calendarOpen = false; go('home', true); }, /household|cookbook|askgreg|music|tv/.test(view) ? 300000 : 150000);
+    clearTimeout(idle); idle = setTimeout(function () { closeSheet(); calendarOpen = false; go('home', true); }, /household|cookbook|askgreg|music|entertainment|hub/.test(view) ? 300000 : 150000);
     if (bridge('resetDim')) Greg.resetDim();
   }
   var toastT = null, undo = null;
@@ -471,9 +471,9 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     if (d.view === 'calendar') fetchHome(); if (d.view === 'grocery') fetchHouse();
   };
   if (window.__still) window.__nextPic = nextPic;
-  window.wallTest = { wake: wake, idle: function (min) { touched = Date.now() - min * 60000; draw(); }, photos: function (list) { shots = list; shot = -1; draw(); }, set: function (o) { if (o.home) home = o.home; if (o.lists) lists = o.lists; if (o.kid) kid = o.kid; if (o.wx) wx = o.wx; if (o.settings) Object.assign(set, o.settings); if (o.tv) tv = o.tv; if (o.recipes) recipes = o.recipes; if (o.shows) shows = o.shows; draw(); }, go: go };
+  window.wallTest = { wake: wake, idle: function (min) { touched = Date.now() - min * 60000; draw(); }, photos: function (list) { shots = list; shot = -1; draw(); }, set: function (o) { if (o.home) home = o.home; if (o.lists) lists = o.lists; if (o.kid) kid = o.kid; if (o.wx) wx = o.wx; if (o.settings) Object.assign(set, o.settings); if (o.recipes) recipes = o.recipes; if (o.shows) shows = o.shows; draw(); }, go: go };
   // What more.js builds on.
-  window.WALL = { $: $, all: all, esc: esc, put: put, ic: ic, dot: dot, load: load, save: save, get: get, ask: ask, act: act, why: why, T: T, set: set, WHO: WHO, PAGES: PAGES, TITLES: TITLES, DO: DO, X: X, FORM: FORM, OPEN: OPEN, PLAY: PLAY, BEASTS: BEASTS, beast: beast,
+  window.WALL = { HOME: HOME, $: $, all: all, esc: esc, put: put, ic: ic, dot: dot, load: load, save: save, get: get, ask: ask, act: act, why: why, T: T, set: set, WHO: WHO, PAGES: PAGES, TITLES: TITLES, DO: DO, X: X, FORM: FORM, OPEN: OPEN, PLAY: PLAY, BEASTS: BEASTS, beast: beast,
     sheet: sheet, sheetHead: sheetHead, redrawSheet: redrawSheet, closeSheet: closeSheet, toast: toast, draw: draw, go: go, addTo: addTo, tone: tone, say: say, bridge: bridge, openApp: openApp, changeHome: changeHome, fetchHouse: fetchHouse,
     skyLine: skyLine, dayRows: dayRows, events: events, home: function () { return home; }, kid: function () { return kid; }, recipes: function () { return recipes; }, shows: function () { return shows; }, lists: function () { return lists; }, view: function () { return view; } };
 
@@ -484,7 +484,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     fetchHome().then(function () { if (home.settings && ROOM) { set.names = home.settings.names || set.names; draw(); } else if (home.settings && home.settings.names !== set.names) changeHome({ settings: { names: set.names } }).catch(function () {}); }); fetchWeather(); fetchPhotos(); fetchHouse();
     // The bedroom screen loads this page from Sentinel, so a nightly reload is how it gets updates.
     if (ROOM) setTimeout(function () { location.reload(); }, new Date(Date.now() + 86400000).setHours(4, 0, 0, 0) - Date.now()); else listen(); setInterval(draw, 5000); setInterval(fetchHome, 120000); setInterval(fetchHouse, 300000); setInterval(fetchWeather, 1200000); setInterval(fetchPhotos, 3600000); setInterval(nextShot, 25000);
-    setInterval(function () { if (view === 'household') fetchHouse(); if (view === 'entertainment') fetchTv(); if (bridge('resetDim')) Greg.resetDim(); }, 30000);
+    setInterval(function () { if (view === 'household') fetchHouse(); if (bridge('resetDim')) Greg.resetDim(); }, 30000);
     window.addEventListener('online', function () { fetchHome(); fetchHouse(); fetchWeather(); fetchPhotos(); });
   }
 })();
