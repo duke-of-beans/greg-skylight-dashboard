@@ -1,0 +1,162 @@
+// The house: what it is like inside, every TV, and Goodnight. The same on every wall.
+// The everyday things sit where people look for them (Home, Watch); the House page has all of it.
+// Structure from GTIA: Gregore-private docs/ux-graph/wall_house_gtia.py.
+(function () {
+  var W = window.WALL, ic = W.ic, esc = W.esc, X = W.X, DO = W.DO, PAGES = W.PAGES, WHO = W.WHO, ROOM = window.ROOM;
+  var LOW = 64, HIGH = 80, house = null, at = 0, pick = 'here', want = null, sending = null, held = {};
+
+  // ── What the house says ───────────────────────────────────
+  function fresh() { return house && Date.now() - at < 180000; }
+  function take(h) {
+    // Just after a tap the TV has not caught up; keep showing what was asked for until it has.
+    h.tvs.forEach(function (t) { var k = held[t.id]; if (k && Date.now() < k.until) { t.state = k.state; if (k.app !== undefined) t.app = k.app; } });
+    house = h; at = Date.now(); W.draw(); W.redrawSheet();
+  }
+  function fetchHouse() { return W.ask('devices', 20000).then(take, function () { W.draw(); }); }
+  function tv(id) { return house && house.tvs.filter(function (t) { return t.id === id; })[0]; }
+  function on(t) { return t.state === 'playing' || t.state === 'paused' || t.state === 'on'; }
+  function can(t, a) { return t.can.indexOf(a) > -1 && t.state !== 'away'; }
+  function place(t) { return { living_room: 'Living room', davids_room: WHO.david + "'s room", dads_room: WHO.dad + "'s room" }[t.area] || t.name; }
+  function doing(t) { return t.state === 'off' ? 'Off' : t.state === 'away' ? 'Not answering' : (t.app || 'On') + { playing: ', playing', paused: ', paused', on: '' }[t.state]; }
+  function screen(t, size) {
+    var lit = on(t), mark = t.state === 'playing' ? '<path d="m10 9 4.500 2.500L10 14Z"/>' : t.state === 'paused' ? '<path d="M10 9v5M14 9v5"/>' : '';
+    return '<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width:' + size + 'px;height:' + size + 'px;color:' + (lit ? '#14181D' : 'var(--tx3)') + '"><rect x="3" y="5" width="18" height="13" rx="2"' + (lit ? ' style="fill:#FFD95A"' : '') + '/>' + mark + '<path d="M8 21h8"' + (lit ? ' style="stroke:var(--tx)"' : '') + '/></svg>';
+  }
+
+  // ── Asking for a change ───────────────────────────────────
+  function device(id, action, params, shown) {
+    var t = tv(id);
+    if (t && shown) { held[id] = { until: Date.now() + 7000, state: shown.state, app: shown.app }; t.state = shown.state; if (shown.app !== undefined) t.app = shown.app; W.draw(); }
+    return W.act('device', { id: id, action: action, params: params || {} }, 20000).then(function () { setTimeout(fetchHouse, 7500); }, function (e) { delete held[id]; fetchHouse(); W.toast(W.why(e)); throw e; });
+  }
+  function quiet() {}
+  X.tv = function (a) {
+    var p = a.split('|'), t = tv(p[0]), act = p[1]; if (!t) return;
+    var shown = { power_off: { state: 'off', app: null }, power_on: { state: 'on', app: null }, play: { state: 'playing' }, pause: { state: 'paused' } }[act];
+    device(t.id, act, null, shown).catch(quiet);
+  };
+  X.put = function (a) {
+    var p = a.split('|'), t = tv(p[0]), app = t && t.apps[+p[1]]; if (!app) return;
+    W.toast('Opening ' + app.name + ' on ' + (t.area === 'living_room' ? 'the living room TV' : place(t).replace("'s room", "'s TV")));
+    device(t.id, 'launch_app', app.params, { state: 'on', app: app.name }).catch(quiet);
+  };
+  X.where = function (id) { pick = id; W.draw(); };
+  X.goodnight = function () {
+    W.toast('Goodnight. Turning things off.');
+    (house ? house.tvs : []).forEach(function (t) { if (on(t) && can(t, 'power_off')) { held[t.id] = { until: Date.now() + 12000, state: 'off', app: null }; t.state = 'off'; t.app = null; } }); W.draw();
+    W.act('goodnight', {}, 40000).then(function (r) {
+      var left = r.left.map(tv).filter(Boolean).map(place);
+      if (left.length) held = {};
+      setTimeout(fetchHouse, 4000);
+      W.toast((left.length ? 'Still on: ' + left.join(', ') + '.' : 'Goodnight. TVs are off') + (r.heat ? (left.length ? ' Heat is at 68.' : ', heat to 68') : ''), r.tvs.length || r.heat ? function () { held = {}; W.act('goodnight_undo', { tvs: r.tvs, heat: r.heat }, 40000).then(function () { setTimeout(fetchHouse, 3000); }, function (e) { W.toast(W.why(e)); }); } : null);
+    }, function (e) { held = {}; fetchHouse(); W.toast(W.why(e)); });
+  };
+
+  // ── The temperature ───────────────────────────────────────
+  // Taps add up on the screen and are sent once, a moment after the last one.
+  function target() { return want !== null ? want : house && house.climate ? house.climate.target : null; }
+  X.heat = function (v) {
+    var c = house && house.climate; if (!c) return;
+    if (c.target === null) { // holding a range: move the whole range
+      device('climate.house', +v > 0 ? 'warmer' : 'cooler', { degrees: 1 }).then(function () { return setTimeout(fetchHouse, 1500); }).catch(quiet); return;
+    }
+    want = Math.min(HIGH, Math.max(LOW, /^[+-]/.test(v) ? target() + +v : +v));
+    W.redrawSheet(); W.draw(); clearTimeout(sending);
+    sending = setTimeout(function () {
+      var n = want; if (n === c.target) { want = null; return; }
+      device('climate.house', 'set', { degrees: n }).then(function () { if (house.climate) house.climate.target = n; }, quiet).then(function () { if (want === n) want = null; W.redrawSheet(); W.draw(); });
+    }, 1100);
+  };
+  function verb(c) { return c.mode === 'cool' ? 'Cool to' : c.mode === 'heat_cool' ? 'Kept between' : 'Heat to'; }
+  function setTo(c) { return c.mode === 'off' ? 'Off' : c.target === null ? c.low + ' and ' + c.high : target() + '°'; }
+  var FLAKE = '<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M12 6l-2-2M12 6l2-2M12 18l-2 2M12 18l2 2"/>';
+  function cold(size) { return '<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width:' + size + 'px;height:' + size + 'px">' + FLAKE + '</svg>'; }
+  function step(v, big) {
+    var warm = v > 0, end = target() !== null && (warm ? target() >= HIGH : target() <= LOW);
+    return '<button class="hstep ' + (warm ? 'warm' : 'cool') + (big ? ' big' : '') + '" data-x="heat:' + (warm ? '+1' : '-1') + '"' + (end ? ' disabled' : '') + '>' + (warm ? ic('sun', big ? 84 : 44) : cold(big ? 84 : 44)) + (warm ? 'Warmer' : 'Cooler') + '</button>';
+  }
+  DO.heat = function () {
+    fetchHouse();
+    W.sheet(function () {
+      var c = fresh() && house.climate;
+      if (!c) return W.sheetHead('Temperature') + '<div class="empty" style="font-size:30px">The thermostat is not answering. The one in the hall still works.</div>';
+      var title = c.inside === null ? 'Temperature' : 'It is ' + Math.round(c.inside) + '° inside';
+      if (c.mode === 'off') return W.sheetHead(title) + '<p style="font-size:30px">The thermostat is off. Turn it on at the thermostat in the hall.</p>';
+      return W.sheetHead(title) + '<div style="display:flex;gap:22px;height:262px">' + step(-1, true)
+        + '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center"><div style="font-size:28px;color:var(--tx2)">' + verb(c) + '</div><div style="font-size:' + (c.target === null ? 62 : 168) + 'px;font-weight:600;line-height:1.05;letter-spacing:-.045em">' + setTo(c) + '</div></div>' + step(1, true) + '</div>'
+        + (c.target === null ? '' : '<div style="display:flex;gap:14px;margin-top:22px">' + [['Sleep', 68], ['Usual', 72], ['Cozy', 75]].map(function (p) { return '<button class="pill' + (target() === p[1] ? ' go' : '') + '" style="flex:1" data-x="heat:' + p[1] + '">' + p[0] + ', ' + p[1] + '°</button>'; }).join('') + '</div>')
+        + '<div style="display:flex;align-items:center;gap:20px;margin-top:20px;font-size:21px;color:var(--tx2)"><span>Each tap is one degree. Greg keeps the house between ' + LOW + '° and ' + HIGH + '°.</span><button class="soft" data-do="wholehouse" style="margin-left:auto">' + ic('house', 24) + 'Whole house</button></div>';
+    });
+  };
+  DO.wholehouse = function () { W.closeSheet(); W.go('hub'); };
+
+  // ── A TV's buttons ────────────────────────────────────────
+  var SPK = '<path d="M3 10v4h4l5 4V6L7 10Z"/>', DRAW = {
+    down: SPK + '<path d="M16 12h5"/>', up: SPK + '<path d="M16 12h5M18.500 9.500v5"/>', mute: SPK + '<path d="m16 10 5 4M21 10l-5 4"/>', pause: '<path d="M9 6v12M15 6v12"/>', play: '<path d="m8 5 11 7-11 7Z"/>', power: '<path d="M12 3v9M7 6.500a7 7 0 1 0 10 0"/>', arrows: '<path d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>'
+  };
+  function draw(n, size, style) { return '<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width:' + size + 'px;height:' + size + 'px;' + (style || '') + '">' + DRAW[n] + '</svg>'; }
+  function round(t, act, art, label, style) { return can(t, act) ? '<button class="round" style="width:72px;height:72px;flex:none" data-x="tv:' + t.id + '|' + act + '" aria-label="' + label + ', ' + esc(place(t)) + '">' + draw(art, 34, style) + '</button>' : ''; }
+  function key(t, act, art, label, cls, size) { return can(t, act) ? '<button class="card' + (cls || '') + '" data-x="tv:' + t.id + '|' + act + '" style="border-width:1px;font-size:24px;font-weight:600;' + (size ? '' : 'flex-direction:row') + '">' + draw(art, size || 34, art === 'power' ? 'color:var(--off)' : '') + label + '</button>' : '<span></span>'; }
+  function run(t) { return t.state === 'playing' ? ['pause', 'pause', 'Pause'] : ['play', 'play', 'Play']; }
+
+  // ── The House page: everything in one place ───────────────
+  W.TITLES.hub = 'House';
+  W.OPEN.hub = fetchHouse;
+  function stays() { return (house ? house.tvs : []).filter(function (t) { return on(t) && !can(t, 'power_off'); }); }
+  function goodnight(style, small) {
+    var s = stays(), lower = house && house.climate && house.climate.mode === 'heat' && target() > 68;
+    return '<button class="gn" data-x="goodnight" style="' + style + '">' + ic('moon', small ? 42 : 48) + '<b>Goodnight</b><span>' + (s.length ? esc(s.length > 1 ? s.length + ' TVs stay' : place(s[0]) + ' stays') + ' on' : 'Every TV off' + (lower ? ', heat to 68' : '')) + '</span></button>';
+  }
+  function row(t) {
+    var r = run(t), lit = on(t);
+    return '<div class="tvrow' + (lit ? ' lit' : '') + '">' + screen(t, 58) + '<div style="flex:1;min-width:0"><h2 class="clip">' + esc(place(t)) + '</h2><div class="clip" style="font-size:22px;color:var(--tx2)">' + esc(doing(t)) + '</div></div>'
+      + (lit ? round(t, 'volume_down', 'down', 'Quieter') + round(t, 'volume_up', 'up', 'Louder') + round(t, r[0], r[1], r[2]) + round(t, 'power_off', 'power', 'Turn off', 'color:var(--off)') : can(t, 'power_on') ? '<button class="pill" data-x="tv:' + t.id + '|power_on">Turn on</button>' : '') + '</div>';
+  }
+  PAGES.hub = function () {
+    if (!fresh()) return '<div class="empty" style="position:absolute;left:44px;top:130px;font-size:30px">' + (house ? 'The house is not answering. It will come back by itself.' : 'Looking around the house.') + '</div>';
+    var c = house.climate;
+    return '<div style="position:absolute;left:44px;right:44px;top:108px;bottom:24px;display:flex;gap:26px"><section class="inside">'
+      + (c ? '<div><h2>Inside</h2><div style="font-size:136px;font-weight:600;line-height:1.05;letter-spacing:-.05em">' + (c.inside === null ? '' : Math.round(c.inside) + '°') + '</div><div style="font-size:26px">' + (c.mode === 'off' ? 'The thermostat is off' : verb(c) + ' ' + setTo(c)) + '</div></div>' + (c.mode === 'off' ? '' : '<div>' + step(1) + step(-1) + '</div>') : '<h2>Inside</h2><div>The thermostat is not answering.</div>')
+      + '</section><section style="flex:1;min-width:0;display:flex;flex-direction:column;gap:14px">' + house.tvs.map(row).join('') + goodnight('height:88px', true) + '</section></div>';
+  };
+
+  // ── Watch: which screen, then what ────────────────────────
+  W.TITLES.entertainment = 'Watch';
+  W.OPEN.entertainment = fetchHouse;
+  var here = PAGES.entertainment;
+  function tile(id, art, name, line, lit) { return '<button class="where' + (lit ? ' lit' : '') + (pick === id ? ' on' : '') + '" data-x="where:' + id + '" aria-pressed="' + (pick === id) + '">' + art + '<span class="clip"><b>' + esc(name) + '</b><br>' + esc(line) + '</span></button>'; }
+  function remote(t) {
+    var r = run(t), live = on(t), name = t.area === 'living_room' ? 'Living room TV' : place(t).replace("'s room", "'s TV"), whole = can(t, 'launch_app');
+    return '<section style="position:absolute;left:44px;top:254px;width:' + (whole ? 540 : 720) + 'px"><h2 class="clip">' + esc(name) + '</h2>'
+      + (t.state === 'away' ? '<div class="empty" style="font-size:28px">It is not answering. It may be unplugged.</div>'
+        : !live && can(t, 'power_on') ? '<button class="card go" data-x="tv:' + t.id + '|power_on" style="width:100%;height:150px;margin-top:12px;flex-direction:row;font-size:32px;gap:20px">' + draw('power', 52) + 'Turn on</button>'
+        : '<div class="keys">' + key(t, 'volume_down', 'down', 'Quieter', '', 50) + key(t, r[0], r[1], r[2], ' go', 60) + key(t, 'volume_up', 'up', 'Louder', '', 50) + key(t, 'volume_mute', 'mute', 'Mute') + (can(t, 'navigate') ? '<button class="card" data-do="arrows:' + t.id + '" style="border-width:1px;font-size:24px;font-weight:600;flex-direction:row">' + draw('arrows', 34) + 'Arrows</button>' : '<span></span>') + key(t, 'power_off', 'power', 'Turn off') + '</div>')
+      + (whole || t.state === 'away' ? '' : '<p style="font-size:22px;color:var(--tx2);margin-top:18px">To open apps here and turn it off, this TV has to be paired with Greg once.</p>') + '</section>'
+      + (whole ? '<section style="position:absolute;left:616px;right:44px;top:254px"><h2>Put something on</h2><div class="apps">' + t.apps.slice(0, t.id === 'roku.living_room' ? 8 : 9).map(function (a, i) { return '<button class="card" data-x="put:' + t.id + '|' + i + '">' + esc(a.name) + '</button>'; }).join('') + (t.id === 'roku.living_room' ? '<button class="card" data-do="shows" style="background:var(--kidsbg);flex-direction:row">' + ic('star', 30) + 'For kids</button>' : '') + '</div></section>' : '');
+  }
+  PAGES.entertainment = function (now) {
+    var tvs = fresh() ? house.tvs : [], t = tvs.filter(function (x) { return x.id === pick; })[0]; if (!t) pick = 'here';
+    return '<div class="wheres">' + tile('here', '<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width:42px;height:42px"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M11 17h2"/></svg>', 'This screen', ROOM ? WHO.david + "'s room" : 'Kitchen') + tvs.map(function (x) { return tile(x.id, screen(x, 46), place(x), doing(x), on(x)); }).join('') + '</div>' + (t ? remote(t) : here(now));
+  };
+  DO.arrows = function (id) {
+    W.sheet(function () {
+      var t = tv(id); if (!t) return '';
+      var K = function (k, s) { return '<button data-x="tv:' + id + '|' + k + '" aria-label="' + k + '">' + s + '</button>'; }, up = function (deg) { return '<svg class="ic" viewBox="0 0 24 24" style="width:40px;height:40px;transform:rotate(' + deg + 'deg)"><path d="m6 14 6-6 6 6"/></svg>'; };
+      return W.sheetHead('Arrows, ' + esc(place(t))) + '<div style="display:flex;justify-content:center;padding-bottom:8px"><div class="pad">' + K('back', 'Back') + K('up', up(0)) + K('home', 'Home') + K('left', up(270)) + K('ok', 'OK') + K('right', up(90)) + K('rewind', '&laquo;') + K('down', up(180)) + K('forward', '&raquo;') + '</div></div>';
+    });
+  };
+
+  // ── On Home ───────────────────────────────────────────────
+  W.HOME.inside = function () { var c = fresh() && house.climate; return c && c.inside !== null ? ic('house', 30, 'color:var(--dadtx)') + Math.round(c.inside) + '°<span style="font-size:22px;color:var(--tx2)">inside</span>' : ''; };
+  // From eight in the evening, what is still on takes the place of the days ahead.
+  W.HOME.low = function (now) {
+    var h = now.getHours(), lit = fresh() ? house.tvs.filter(on) : []; if (!lit.length || (h >= 4 && h < 20)) return null;
+    var small = lit.length > 2;
+    return '<div class="still">' + (lit.length === 1 ? '<h2>One TV is still on</h2>' : '') + lit.map(function (t) {
+      return '<div class="srow">' + '<button data-go="hub">' + screen(t, small ? 34 : 44) + '<span class="clip"><b>' + esc(place(t)) + '</b>' + (small ? ' ' : '<br>') + '<span style="font-size:21px;color:var(--tx2)">' + esc(doing(t)) + '</span></span></button>' + (can(t, 'power_off') ? '<button class="pill" data-x="tv:' + t.id + '|power_off">Turn off</button>' : '') + '</div>';
+    }).join('') + '</div>' + goodnight('width:320px;flex-direction:column');
+  };
+
+  if (window.__still) { window.wallTest.house = take; return; }
+  fetchHouse(); setInterval(fetchHouse, 20000);
+})();
