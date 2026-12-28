@@ -196,8 +196,8 @@ body{--wallc:#14181D}body:not([data-look="daylight"]){--wallc:#8A97A8}
 .door{position:absolute;background:var(--bg);pointer-events:none}.door.flat{height:8px;margin-top:-4px}.door.tall{width:8px;margin-left:-4px}
 .rm.porch{padding-top:38px}.rm.hall.on{box-shadow:none;background:var(--dadbg)}.here.low{position:absolute;left:16px;bottom:16px}
 .dn{position:absolute;white-space:nowrap;font-size:18px;color:var(--tx2);pointer-events:none}
-.side{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}.side .card{flex:1;min-height:0;width:100%;border-width:1px;font-size:24px;font-weight:600;flex-direction:row;gap:12px}.side .card.big{flex:1.5;font-size:30px}
-.side .two{flex:1;min-height:0;display:flex;gap:14px}.side .two .card{height:100%;width:0;min-width:0;padding:0;gap:6px;font-size:20px}.side .two .ic{width:26px!important;height:26px!important}.side .grow{flex:1.6;min-height:0;font-size:24px}
+.mapside{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}.mapside .card{flex:1;min-height:0;width:100%;border-width:1px;font-size:24px;font-weight:600;flex-direction:row;gap:12px}.mapside .card.big{flex:1.5;font-size:30px}
+.mapside .two{flex:1;min-height:0;display:flex;gap:14px}.mapside .two .card{height:100%;width:0;min-width:0;padding:0;gap:6px;font-size:20px}.mapside .two .ic{width:26px!important;height:26px!important}.mapside .grow{flex:1.6;min-height:0;font-size:24px}
 </style>
 </head>
 <body data-look="daylight">
@@ -1272,7 +1272,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
       + plain('Kitchen', 554, 358, 297, 230, '<span class="here">' + (ROOM ? ic('tv', 26) + 'Wall screen' : ic('house', 26) + 'You are here') + '</span>')
       + door(407, 0, 71) + door(260, 249, 91) + door(243, 274) + door(271, 473, 44) + door(339, 397) + door(455, 407) + door(480, 588, 63)
       + '<span class="dn" style="' + pc(407, 12) + '">Porch</span><span class="dn" style="' + pc(459, 550) + '">Front door</span>'
-      + '</div><section class="side">' + side() + goodnight('height:104px;flex-wrap:wrap;align-content:center;padding:0 10px', true) + '</section></div>';
+      + '</div><section class="mapside">' + side() + goodnight('height:104px;flex-wrap:wrap;align-content:center;padding:0 10px', true) + '</section></div>';
   };
 
   // ── Watch: which screen, then what ────────────────────────
