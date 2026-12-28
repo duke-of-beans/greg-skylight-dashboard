@@ -1,4 +1,4 @@
-// The house: what it is like inside, every TV, and Goodnight. The same on every wall.
+// The house: what it is like inside, every TV, and leaving or coming back. The same on every wall.
 // The everyday things sit where people look for them (Home, Watch); the House page has all of it.
 // Structure from GTIA: Gregore-private docs/ux-graph/wall_house_gtia.py.
 (function () {
@@ -41,15 +41,13 @@
     device(t.id, 'launch_app', app.params, { state: 'on', app: app.name }).catch(quiet);
   };
   X.where = function (id) { pick = id; W.draw(); };
-  X.goodnight = function () {
-    W.toast('Goodnight. Turning things off.');
-    (house ? house.tvs : []).forEach(function (t) { if (on(t) && can(t, 'power_off')) { held[t.id] = { until: Date.now() + 12000, state: 'off', app: null }; t.state = 'off'; t.app = null; } }); W.draw();
-    W.act('goodnight', {}, 40000).then(function (r) {
-      var left = r.left.map(tv).filter(Boolean).map(place);
-      if (left.length) held = {};
-      setTimeout(fetchHouse, 4000);
-      W.toast((left.length ? 'Still on: ' + left.join(', ') + '.' : 'Goodnight. TVs are off') + (r.heat ? (left.length ? ' Heat is at 68.' : ', heat to 68') : ''), r.tvs.length || r.heat ? function () { held = {}; W.act('goodnight_undo', { tvs: r.tvs, heat: r.heat }, 40000).then(function () { setTimeout(fetchHouse, 3000); }, function (e) { W.toast(W.why(e)); }); } : null);
-    }, function (e) { held = {}; fetchHouse(); W.toast(W.why(e)); });
+  // Leaving, back, or every TV off: Greg does it (Gregore-private cortex/src/house-away.ts), the same as when he is told.
+  X.whole = function (what) {
+    W.toast({ leave: 'Turning things off', back: 'Welcome back', tvs_off: 'Turning the TVs off' }[what]);
+    if (what !== 'back') (house ? house.tvs : []).forEach(function (t) { if (on(t) && can(t, 'power_off')) { held[t.id] = { until: Date.now() + 12000, state: 'off', app: null }; t.state = 'off'; t.app = null; } });
+    if (house && what !== 'tvs_off') house.away = what === 'leave';
+    W.draw();
+    W.act('whole_house', { what: what }, 45000).then(function (r) { if (r.left.length) held = {}; setTimeout(fetchHouse, 3000); W.toast(r.say); }, function (e) { held = {}; fetchHouse(); W.toast(W.why(e)); });
   };
 
   // ── The temperature ───────────────────────────────────────
@@ -102,11 +100,8 @@
   // ── The House page: everything in one place ───────────────
   W.TITLES.hub = 'House';
   W.OPEN.hub = fetchHouse;
-  function stays() { return (house ? house.tvs : []).filter(function (t) { return on(t) && !can(t, 'power_off'); }); }
-  function goodnight(style, small) {
-    var s = stays(), lower = house && house.climate && house.climate.mode === 'heat' && target() > 68;
-    return '<button class="gn" data-x="goodnight" style="' + style + '">' + ic('moon', small ? 42 : 48) + '<b>Goodnight</b><span>' + (s.length ? esc(s.length > 1 ? s.length + ' TVs stay' : place(s[0]) + ' stays') + ' on' : 'Every TV off' + (lower ? ', heat to 68' : '')) + '</span></button>';
-  }
+  function big(what, art, name, line, style) { return '<button class="gn" data-x="whole:' + what + '" style="' + style + '">' + art + '<b>' + name + '</b><span>' + line + '</span></button>'; }
+  function leaving(style) { return house.away ? big('back', ic('house', 40), 'We’re back', 'Put the temperature back', style) : big('leave', '<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width:40px;height:40px"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg>', 'We’re leaving', 'TVs off, save on heating', style); }
   function row(t) {
     var r = run(t), lit = on(t);
     return '<div class="tvrow' + (lit ? ' lit' : '') + '">' + screen(t, 58) + '<div style="flex:1;min-width:0"><h2 class="clip">' + esc(place(t)) + '</h2><div class="clip" style="font-size:22px;color:var(--tx2)">' + esc(doing(t)) + '</div></div>'
@@ -117,7 +112,7 @@
     var c = house.climate;
     return '<div style="position:absolute;left:44px;right:44px;top:108px;bottom:24px;display:flex;gap:26px"><section class="inside">'
       + (c ? '<div><h2>Inside</h2><div style="font-size:136px;font-weight:600;line-height:1.05;letter-spacing:-.05em">' + (c.inside === null ? '' : Math.round(c.inside) + '°') + '</div><div style="font-size:26px">' + (c.mode === 'off' ? 'The thermostat is off' : verb(c) + ' ' + setTo(c)) + '</div></div>' + (c.mode === 'off' ? '' : '<div>' + step(1) + step(-1) + '</div>') : '<h2>Inside</h2><div>The thermostat is not answering.</div>')
-      + '</section><section style="flex:1;min-width:0;display:flex;flex-direction:column;gap:14px">' + house.tvs.map(row).join('') + goodnight('height:88px', true) + '</section></div>';
+      + '</section><section style="flex:1;min-width:0;display:flex;flex-direction:column;gap:14px">' + house.tvs.map(row).join('') + leaving('height:88px') + '</section></div>';
   };
 
   // ── The map: the same house, by room ─────────────────────
@@ -161,7 +156,7 @@
       + plain('Kitchen', 554, 358, 297, 230, '<span class="here">' + (ROOM ? ic('tv', 26) + 'Wall screen' : ic('house', 26) + 'You are here') + '</span>')
       + door(407, 0, 71) + door(260, 249, 91) + door(243, 274) + door(271, 473, 44) + door(339, 397) + door(455, 407) + door(480, 588, 63)
       + '<span class="dn" style="' + pc(407, 12) + '">Porch</span><span class="dn" style="' + pc(459, 550) + '">Front door</span>'
-      + '</div><section class="mapside">' + side() + goodnight('height:104px;flex-wrap:wrap;align-content:center;padding:0 10px', true) + '</section></div>';
+      + '</div><section class="mapside">' + side() + leaving('height:104px;flex-wrap:wrap;align-content:center;padding:0 10px') + '</section></div>';
   };
 
   // ── Watch: which screen, then what ────────────────────────
@@ -195,10 +190,11 @@
   // From eight in the evening, what is still on takes the place of the days ahead.
   W.HOME.low = function (now) {
     var h = now.getHours(), lit = fresh() ? house.tvs.filter(on) : []; if (!lit.length || (h >= 4 && h < 20)) return null;
-    var small = lit.length > 2;
+    var small = lit.length > 2, stay = lit.some(function (t) { return !can(t, 'power_off'); });
+    if (stay && lit.length === 1) return null;
     return '<div class="still">' + (lit.length === 1 ? '<h2>One TV is still on</h2>' : '') + lit.map(function (t) {
       return '<div class="srow">' + '<button data-go="hub">' + screen(t, small ? 34 : 44) + '<span class="clip"><b>' + esc(place(t)) + '</b>' + (small ? ' ' : '<br>') + '<span style="font-size:21px;color:var(--tx2)">' + esc(doing(t)) + '</span></span></button>' + (can(t, 'power_off') ? '<button class="pill" data-x="tv:' + t.id + '|power_off">Turn off</button>' : '') + '</div>';
-    }).join('') + '</div>' + goodnight('width:320px;flex-direction:column');
+    }).join('') + '</div>' + big('tvs_off', draw('power', 44), 'TVs off', stay ? 'All but the living room' : lit.length > 1 ? 'All of them' : 'Turn it off', 'width:260px;flex-direction:column');
   };
 
   if (window.__still) { window.wallTest.house = take; return; }
