@@ -110,3 +110,10 @@ test('an event over several days says how long it runs, and shows on each of the
   assert.equal(W.allDayWords(ev('Old', '2026-12-30')), 'All day');
   assert.deepEqual(['2026-12-29', '2026-12-30', '2027-01-03', '2027-01-04'].map((k) => W.onDay(trip, k)), [false, true, true, false]);
 });
+
+test('tomorrow is tomorrow, not the morning after', () => {
+  const at = (id, start) => ({ ...ev(id, start), allDay: false, end: start });
+  const night = new Date('2026-12-28T22:24:00-08:00');
+  assert.equal(W.nextEvent([at('Twilio', '2026-12-30T09:00:00-08:00')], night), null);
+  assert.equal(W.nextEvent([at('Dentist', '2026-12-29T23:30:00-08:00')], night).title, 'Dentist');
+});

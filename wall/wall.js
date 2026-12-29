@@ -106,11 +106,16 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     seen.push(id); if (seen.length > 5000) seen.splice(0, seen.length - 5000);
     if (++unsaved >= 4) { unsaved = 0; save('seen', seen); }
   }
+  var photoWait = 15000, photoTimer = null;
+  // The wall can start before its Wi-Fi does. Until the albums answer it shows the pictures it remembers and keeps asking.
   function fetchPhotos() {
+    clearTimeout(photoTimer);
     ask('photos', 70000).then(function (d) {
-      if (!d.photos.length) return;
-      var first = !shots.length; shots = Wall.albumOrder(d.photos, T(), Math.random, seen); shot = -1; if (first) nextShot();
-    }).catch(function () {});
+      if (!d.photos.length) throw new Error('no photos yet');
+      photoWait = 15000;
+      var first = shot < 0 || !onHome; shots = Wall.albumOrder(d.photos, T(), Math.random, seen); shot = -1; if (first) nextShot();
+      save('album', shots.slice(0, 150));
+    }).catch(function () { photoTimer = setTimeout(fetchPhotos, photoWait); photoWait = Math.min(photoWait * 2, 300000); });
   }
   var framing = false, pic = 0, picTurn = 0;
   var onHome = null, resting = null; // the photo on the home page; and { at, busy } once somebody taps it
@@ -529,7 +534,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   if (!window.__still) {
     fetchHome().then(function () { if (home.settings && ROOM) { set.names = home.settings.names || set.names; draw(); } else if (home.settings && home.settings.names !== set.names) changeHome({ settings: { names: set.names } }).catch(function () {}); }); fetchWeather(); fetchPhotos(); fetchHouse();
     // The bedroom screen loads this page from Sentinel, so a nightly reload is how it gets updates.
-    if (ROOM) freshen(); if (ROOM) setTimeout(function () { location.reload(); }, new Date(Date.now() + 86400000).setHours(4, 0, 0, 0) - Date.now()); else listen(); setInterval(draw, 5000); setInterval(fetchHome, 120000); setInterval(fetchHouse, 300000); fetchRecipes(); setInterval(fetchRecipes, 1800000); setInterval(fetchWeather, 1200000); setInterval(fetchPhotos, 3600000); setInterval(nextShot, 25000);
+    if (ROOM) freshen(); if (ROOM) setTimeout(function () { location.reload(); }, new Date(Date.now() + 86400000).setHours(4, 0, 0, 0) - Date.now()); else listen(); setInterval(draw, 5000); setInterval(fetchHome, 120000); setInterval(fetchHouse, 300000); fetchRecipes(); setInterval(fetchRecipes, 1800000); setTimeout(function () { fetchHome(); fetchHouse(); fetchRecipes(); fetchWeather(); }, 45000); setInterval(fetchWeather, 1200000); shots = load('album', []); nextShot(); setInterval(fetchPhotos, 3600000); setInterval(nextShot, 25000);
     setInterval(function () { if (view === 'household') fetchHouse(); if (bridge('resetDim')) Greg.resetDim(); }, 30000);
     window.addEventListener('online', function () { fetchHome(); fetchHouse(); fetchWeather(); fetchPhotos(); });
   }

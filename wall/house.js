@@ -3,21 +3,26 @@
 // Structure from GTIA: Gregore-private docs/ux-graph/wall_house_gtia.py.
 (function () {
   var W = window.WALL, ic = W.ic, esc = W.esc, X = W.X, DO = W.DO, PAGES = W.PAGES, WHO = W.WHO, ROOM = window.ROOM;
-  var LOW = 64, HIGH = 80, house = null, at = 0, pick = 'here', want = null, sending = null, held = {};
+  var LOW = 64, HIGH = 80, house = ghost(W.load('house', null)), at = 0, asked = false, pick = 'here', want = null, sending = null, held = {};
 
   // ── What the house says ───────────────────────────────────
-  function fresh() { return house && Date.now() - at < 180000; }
+  function fresh() { return Date.now() - at < 180000; }
+  // The rooms are always there to see. When the house does not answer, its TVs and thermostat say so.
+  function ghost(h) {
+    var tvs = h && h.tvs && h.tvs.length ? h.tvs : ['dads_room', 'living_room', 'davids_room'].map(function (a) { return { id: 'none.' + a, area: a, name: a, can: [], apps: [] }; });
+    return { tvs: tvs.map(function (t) { return Object.assign({}, t, { state: 'away', app: null }); }), climate: null, away: !!(h && h.away) };
+  }
   function take(h) {
     // Just after a tap the TV has not caught up; keep showing what was asked for until it has.
     h.tvs.forEach(function (t) { var k = held[t.id]; if (k && Date.now() < k.until) { t.state = k.state; if (k.app !== undefined) t.app = k.app; } });
-    house = h; at = Date.now(); W.draw(); W.redrawSheet();
+    house = h; at = Date.now(); asked = true; W.save('house', h); W.draw(); W.redrawSheet();
   }
-  function fetchHouse() { return W.ask('devices', 20000).then(take, function () { W.draw(); }); }
+  function fetchHouse() { return W.ask('devices', 20000).then(take, function () { asked = true; if (!fresh()) house = ghost(house); W.draw(); }); }
   function tv(id) { return house && house.tvs.filter(function (t) { return t.id === id; })[0]; }
   function on(t) { return t.state === 'playing' || t.state === 'paused' || t.state === 'on'; }
   function can(t, a) { return t.can.indexOf(a) > -1 && t.state !== 'away'; }
   function place(t) { return { living_room: 'Living room', davids_room: WHO.david + "'s room", dads_room: WHO.dad + "'s room" }[t.area] || t.name; }
-  function doing(t) { return t.state === 'off' ? 'Off' : t.state === 'away' ? 'Not answering' : (t.app || 'On') + { playing: ', playing', paused: ', paused', on: '' }[t.state]; }
+  function doing(t) { return t.state === 'off' ? 'Off' : t.state === 'away' ? (asked ? 'Not answering' : 'Checking') : (t.app || 'On') + { playing: ', playing', paused: ', paused', on: '' }[t.state]; }
   function screen(t, size) {
     var lit = on(t), mark = t.state === 'playing' ? '<path d="m10 9 4.500 2.500L10 14Z"/>' : t.state === 'paused' ? '<path d="M10 9v5M14 9v5"/>' : '';
     return '<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width:' + size + 'px;height:' + size + 'px;color:' + (lit ? '#14181D' : 'var(--tx3)') + '"><rect x="3" y="5" width="18" height="13" rx="2"' + (lit ? ' style="fill:#FFD95A"' : '') + '/>' + mark + '<path d="M8 21h8"' + (lit ? ' style="stroke:var(--tx)"' : '') + '/></svg>';
@@ -108,7 +113,6 @@
       + (lit ? round(t, 'volume_down', 'down', 'Quieter') + round(t, 'volume_up', 'up', 'Louder') + round(t, r[0], r[1], r[2]) + round(t, 'power_off', 'power', 'Turn off', 'color:var(--off)') : can(t, 'power_on') ? '<button class="pill" data-x="tv:' + t.id + '|power_on">Turn on</button>' : '') + '</div>';
   }
   PAGES.hub = function () {
-    if (!fresh()) return '<div class="empty" style="position:absolute;left:44px;top:130px;font-size:30px">' + (house ? 'The house is not answering. It will come back by itself.' : 'Looking around the house.') + '</div>';
     var c = house.climate;
     return '<div style="position:absolute;left:44px;right:44px;top:108px;bottom:24px;display:flex;gap:26px"><section class="inside">'
       + (c ? '<div><h2>Inside</h2><div style="font-size:136px;font-weight:600;line-height:1.05;letter-spacing:-.05em">' + (c.inside === null ? '' : Math.round(c.inside) + '°') + '</div><div style="font-size:26px">' + (c.mode === 'off' ? 'The thermostat is off' : verb(c) + ' ' + setTo(c)) + '</div></div>' + (c.mode === 'off' ? '' : '<div>' + step(1) + step(-1) + '</div>') : '<h2>Inside</h2><div>The thermostat is not answering.</div>')
@@ -141,13 +145,12 @@
     if (!t) return '';
     var r = run(t), more = can(t, 'launch_app') ? '<button class="card" data-x="puton:' + t.id + '">' + ic('tv', 34) + 'Put something on</button>' : '';
     return '<h2 class="clip">' + esc(t.area === 'living_room' ? 'Living room TV' : place(t).replace("'s room", "'s TV")) + '</h2>'
-      + (t.state === 'away' ? '<div class="grow">It is not answering. It may be unplugged.</div>'
+      + (t.state === 'away' ? '<div class="grow">' + (fresh() ? 'It is not answering. It may be unplugged.' : asked ? 'Greg cannot reach the TVs or the thermostat right now. They will come back by themselves.' : 'Checking.') + '</div>'
         : !on(t) && can(t, 'power_on') ? '<button class="card go big" data-x="tv:' + t.id + '|power_on">' + draw('power', 48) + 'Turn on</button>' + more + '<div class="grow"></div>'
         : key(t, r[0], r[1], r[2], ' go big') + '<div class="two">' + key(t, 'volume_down', 'down', 'Quieter') + key(t, 'volume_up', 'up', 'Louder') + '</div>' + more + (can(t, 'power_off') ? key(t, 'power_off', 'power', 'Turn off') : '<div class="grow" style="font-size:21px;color:var(--tx2)">To turn it off from here, this TV has to be paired with Greg once.</div>'));
   }
   X.puton = function (id) { pick = id; W.go('entertainment'); };
   PAGES.map = function () {
-    if (!fresh()) return PAGES.hub();
     var c = house.climate, floor = Math.round(c && c.inside !== null ? c.inside : 0);
     return '<div class="mapwrap"><div class="map">'
       + room('hall', 'Hall', 243, 249, 344, 339, floor ? '<em>' + floor + '°</em>' : '', ' hall')
