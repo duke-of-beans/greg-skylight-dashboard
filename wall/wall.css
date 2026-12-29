@@ -28,6 +28,7 @@ h1,h2,p{margin:0}
 #photo svg,#photo .shot{position:absolute;inset:0;width:100%;height:100%}
 #photo .shot{background-size:cover;background-position:center 30%;opacity:0;transition:opacity 1.6s ease}
 #photo .shot.on{opacity:1}
+#home,#frame{touch-action:none}#photo.quick .shot,#frame.quick .pic{transition:opacity .35s ease,transform .35s ease-out}
 .veil{position:absolute;left:0;right:0;pointer-events:none;transition:opacity .5s}
 /* Faces are never behind words: the photo has its own side and only its edge fades. */
 #home #photo{left:470px;height:478px;bottom:auto}#home.list #photo{left:0;right:auto;width:560px;height:calc(100% - 96px)}

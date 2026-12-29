@@ -119,6 +119,38 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     }).catch(function () { photoTimer = setTimeout(fetchPhotos, photoWait); photoWait = Math.min(photoWait * 2, 300000); });
   }
   var framing = false, pic = 0, picTurn = 0;
+  // Every picture put up, in order, so a swipe can go back: each entry is one photo, or two tall ones side by side.
+  var trail = [], where = -1, swiped = 0;
+  function fresh(pairs) {
+    var one = shots[shot = (shot + 1) % shots.length], two = shots[(shot + 1) % shots.length];
+    if (!pairs || shots.length < 2 || one.w >= one.h || two.w >= two.h) return [one];
+    shot = (shot + 1) % shots.length; return [one, two];
+  }
+  // What was up before this page last started, from the same list that keeps photos from repeating.
+  function before() {
+    var id = trail.length ? seen.lastIndexOf(Wall.photoId(trail[0][0])) : seen.length, p = null;
+    while (!p && --id >= 0) p = shots.filter(function (x) { return Wall.photoId(x) === seen[id]; })[0] || null;
+    return p;
+  }
+  // The next picture (1) or the one before it (-1). by: a finger did it, so it moves with the hand and stays a while.
+  function turnTo(dir, by) {
+    if (!shots.length) return;
+    if (dir < 0 && where > 0) where--;
+    else if (dir < 0) { var old = before(); if (!old) return; trail.unshift([old]); where = 0; }
+    else if (where < trail.length - 1) where++;
+    else {
+      trail.push(fresh(framing)); trail[trail.length - 1].forEach(shown);
+      if (trail.length > 200) trail.shift(); where = trail.length - 1;
+    }
+    if (by) swiped = Date.now();
+    if (framing) framePics(trail[where], by && dir); else homePic(trail[where][0], by && dir);
+  }
+  function slide(el, dir) {
+    el.parentNode.classList.toggle('quick', !!dir);
+    if (!dir) { el.style.transform = ''; return; }
+    el.style.transition = 'none'; el.style.transform = 'translateX(' + dir * 9 + '%)'; el.getBoundingClientRect(); // settle it there first
+    el.style.transition = ''; el.style.transform = '';
+  }
   var onHome = null, resting = null; // the photo on the home page; and { at, busy } once somebody taps it
   // A tap on the home page's photo opens that very photo and leaves the wall as a photo frame until it is touched.
   function rest() {
@@ -126,9 +158,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     picture(p, function (im) {
       if (!im || turn !== picTurn || view !== 'home') return;
       resting = { at: Date.now(), busy: Wall.homeMode(events(), T(), false) === 'list' }; calendarOpen = false; framing = true;
-      if (shots.indexOf(p) >= 0) shot = shots.indexOf(p);
       all('#frame .pic').forEach(function (e) { e.classList.remove('on'); });
-      hang([im], im.naturalWidth / im.naturalHeight, turn); draw();
+      hang([im], im.naturalWidth / im.naturalHeight, turn); swiped = Date.now(); draw();
     });
   }
   // Something is on within the hour: a tap still shows the photo, but only for five minutes.
@@ -136,43 +167,62 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   function showFrame(on, dim) {
     on = on && shots.length > 0;
     $('frame').classList.toggle('on', on); $('frame').classList.toggle('dim', dim);
-    if (on !== framing) { framing = on; if (on) nextPic(); }
+    if (on !== framing) { framing = on; if (on) turnTo(1); }
   }
   function sized(p) { return /^file:/.test(p.url) ? p.url : p.url + '=w1920-h1080-no'; } // the whole picture, and no play button on a film's still
   function picture(p, done) { var im = new Image(); im.alt = ''; im.onload = function () { done(im); }; im.onerror = function () { done(null); }; im.src = sized(p); }
-  function nextPic() {
-    if (!framing || !shots.length) return;
-    var turn = ++picTurn, one = shots[shot = (shot + 1) % shots.length], two = shots[(shot + 1) % shots.length], pair = shots.length > 1 && one.w < one.h && two.w < two.h;
-    if (pair) shot = (shot + 1) % shots.length;
-    shown(one); if (pair) shown(two);
+  function framePics(e, dir) {
+    var turn = ++picTurn, one = e[0];
     picture(one, function (a) {
       if (!a) return;
-      if (!pair) return hang([a], one.w / one.h, turn);
-      picture(two, function (b) { hang(b ? [a, b] : [a], one.w / one.h, turn); });
+      if (!e[1]) return hang([a], one.w / one.h, turn, dir);
+      picture(e[1], function (b) { hang(b ? [a, b] : [a], one.w / one.h, turn, dir); });
     });
   }
-  function hang(ims, shape, turn) {
+  function hang(ims, shape, turn, dir) {
     if (turn !== picTurn) return;
     var els = all('#frame .pic'), to = els[pic = 1 - pic], row = to.querySelector('.row'), c = to.querySelector('canvas').getContext('2d');
     row.textContent = ''; ims.forEach(function (im) { row.appendChild(im); });
     to.classList.toggle('fill', ims.length < 2 && shape > 1.45 && shape < 2.2);
     c.filter = 'blur(5px)'; ims.forEach(function (im, i) { var w = 112 / ims.length; c.drawImage(im, -8 + i * w, -8, w, 70); });
-    to.classList.add('on'); els[1 - pic].classList.remove('on');
+    slide(to, dir); to.classList.add('on'); els[1 - pic].classList.remove('on');
   }
   function nextShot() {
-    if (resting && Date.now() - resting.at < 15000) return; // just opened: let it be looked at
-    if (framing) return nextPic();
-    if (!shots.length || view !== 'home') return;
-    shot = (shot + 1) % shots.length;
-    var img = new Image(), p = shots[shot], url = sized(p);
+    if (Date.now() - swiped < 20000) return; // just picked by hand: let it be looked at
+    if (framing || view === 'home') turnTo(1);
+  }
+  var homeTurn = 0;
+  function homePic(p, dir) {
+    var img = new Image(), url = sized(p), turn = ++homeTurn;
     img.onload = function () {
-      onHome = p; shown(p);
+      if (turn !== homeTurn) return;
+      onHome = p;
       var els = all('#photo .shot'), to = els[face = 1 - face];
       to.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
-      to.classList.add('on'); els[1 - face].classList.remove('on');
+      slide(to, dir); to.classList.add('on'); els[1 - face].classList.remove('on');
     };
     img.src = url;
   }
+  // A finger drawn across a photo, at rest or on the home page: left for the next one, right for the one before.
+  // Touch events, because the oldest tablet here has nothing newer that survives a drag.
+  var from = null;
+  function swipe(x, y) {
+    var a = from; from = null; if (!a) return false;
+    var dx = x - a.x, dy = y - a.y; if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return false;
+    if (!framing) touched = Date.now();
+    turnTo(dx < 0 ? 1 : -1, true); return true;
+  }
+  function onPhoto(x, y) {
+    if ($('frame').classList.contains('on')) return true;
+    if (view !== 'home' || sheetFn) return false;
+    var b = $('photo').getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
+  }
+  var dragged = 0;
+  document.addEventListener('touchstart', function (e) { var t = e.touches[0]; from = e.touches.length === 1 && onPhoto(t.clientX, t.clientY) ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+  document.addEventListener('touchend', function (e) { var t = e.changedTouches[0]; if (swipe(t.clientX, t.clientY)) dragged = Date.now(); }, { passive: true });
+  document.addEventListener('touchcancel', function () { from = null; }, { passive: true });
+  // A swipe is not also a tap.
+  document.addEventListener('click', function (e) { if (Date.now() - dragged < 500) { e.stopPropagation(); e.preventDefault(); } }, true);
 
   // One day at a glance, for its own page.
   function dayName(d, now) { return d ? 'Tomorrow, ' + Wall.DAYS[Wall.addDays(now, 1).getDay()] : 'Today, ' + Wall.DAYS[now.getDay()]; }
@@ -253,8 +303,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   }
   var APPS = [['com.google.android.youtube', 'YouTube'], ['com.netflix.mediaclient', 'Netflix'], ['com.disney.disneyplus', 'Disney+'], ['com.amazon.avod.thirdpartyclient', 'Prime Video'], ['com.cbs.app', 'Paramount+'], ['com.peacocktv.peacockandroid', 'Peacock'], ['com.tubitv', 'Tubi'], ['tv.pluto.android', 'Pluto TV'], ['com.tribtv.ktla2', 'KTLA'], ['com.google.android.apps.youtube.kids', 'YouTube Kids']];
   // Only what runs on each screen (David, 2026-12-28). The Skylight has no Google Play, which Peacock and YouTube Kids need;
-  // the bedroom tablet's Appstore no longer connects, so it keeps what it came with.
-  APPS = APPS.filter(function (a) { return ROOM ? /youtube$|avod/.test(a[0]) : !/peacock|youtube\.kids/.test(a[0]); });
+  // and Paramount+ stops at an update it cannot get; the bedroom tablet's Appstore no longer connects, so it keeps what it came with.
+  APPS = APPS.filter(function (a) { return ROOM ? /youtube$|avod/.test(a[0]) : !/peacock|youtube\.kids|cbs/.test(a[0]); });
   var LISTEN = [['com.amazon.kindle', 'Kindle'], ['com.google.android.apps.maps', 'Maps']], icons = {};
   // The bedroom tablet is Amazon's: some apps go by another name there, and some are only a web page.
   var HERE = { 'com.amazon.avod.thirdpartyclient': 'com.amazon.avod', 'com.google.android.youtube': 'https://m.youtube.com', 'com.google.android.apps.maps': 'https://www.google.com/maps' };
@@ -522,8 +572,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     go(v); wokenUntil = Date.now() + 120000;
     if (d.view === 'calendar') fetchHome(); if (d.view === 'grocery') fetchHouse();
   };
-  if (window.__still) window.__nextPic = nextPic;
-  window.wallTest = { wake: wake, idle: function (min) { touched = Date.now() - min * 60000; draw(); }, photos: function (list) { shots = list; shot = -1; draw(); }, set: function (o) { if (o.home) home = o.home; if (o.lists) lists = o.lists; if (o.kid) kid = o.kid; if (o.wx) wx = o.wx; if (o.settings) Object.assign(set, o.settings); if (o.recipes) recipes = o.recipes; if (o.shows) shows = o.shows; draw(); }, go: go };
+  if (window.__still) window.__nextPic = function () { turnTo(1); };
+  window.wallTest = { wake: wake, idle: function (min) { touched = Date.now() - min * 60000; draw(); }, photos: function (list) { shots = list; shot = -1; trail = []; where = -1; draw(); }, showing: function () { return trail[where]; }, set: function (o) { if (o.home) home = o.home; if (o.lists) lists = o.lists; if (o.kid) kid = o.kid; if (o.wx) wx = o.wx; if (o.settings) Object.assign(set, o.settings); if (o.recipes) recipes = o.recipes; if (o.shows) shows = o.shows; draw(); }, go: go };
   // What more.js builds on.
   window.WALL = { fetchRecipes: fetchRecipes, HOME: HOME, $: $, all: all, esc: esc, put: put, ic: ic, dot: dot, load: load, save: save, get: get, ask: ask, act: act, why: why, T: T, set: set, WHO: WHO, PAGES: PAGES, TITLES: TITLES, DO: DO, X: X, FORM: FORM, OPEN: OPEN, PLAY: PLAY, BEASTS: BEASTS, beast: beast,
     sheet: sheet, sheetHead: sheetHead, redrawSheet: redrawSheet, closeSheet: closeSheet, toast: toast, draw: draw, go: go, addTo: addTo, tone: tone, say: say, bridge: bridge, openApp: openApp, changeHome: changeHome, fetchHouse: fetchHouse,

@@ -22,7 +22,7 @@
   function on(t) { return t.state === 'playing' || t.state === 'paused' || t.state === 'on'; }
   function can(t, a) { return t.can.indexOf(a) > -1 && t.state !== 'away'; }
   function place(t) { return { living_room: 'Living room', davids_room: WHO.david + "'s room", dads_room: WHO.dad + "'s room" }[t.area] || t.name; }
-  function doing(t) { return t.state === 'off' ? 'Off' : t.state === 'away' ? (asked ? 'Not answering' : 'Checking') : (t.app || 'On') + { playing: ', playing', paused: ', paused', on: '' }[t.state]; }
+  function doing(t) { return t.state === 'off' ? 'Off' : t.state === 'away' ? (asked ? 'Off or unplugged' : 'Checking') : (t.app || 'On') + { playing: ', playing', paused: ', paused', on: '' }[t.state]; }
   function screen(t, size) {
     var lit = on(t), mark = t.state === 'playing' ? '<path d="m10 9 4.500 2.500L10 14Z"/>' : t.state === 'paused' ? '<path d="M10 9v5M14 9v5"/>' : '';
     return '<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width:' + size + 'px;height:' + size + 'px;color:' + (lit ? '#14181D' : 'var(--tx3)') + '"><rect x="3" y="5" width="18" height="13" rx="2"' + (lit ? ' style="fill:#FFD95A"' : '') + '/>' + mark + '<path d="M8 21h8"' + (lit ? ' style="stroke:var(--tx)"' : '') + '/></svg>';
@@ -168,12 +168,12 @@
   var here = PAGES.entertainment;
   function tile(id, art, name, line, lit) { return '<button class="where' + (lit ? ' lit' : '') + (pick === id ? ' on' : '') + '" data-x="where:' + id + '" aria-pressed="' + (pick === id) + '">' + art + '<span class="clip"><b>' + esc(name) + '</b><br>' + esc(line) + '</span></button>'; }
   function remote(t) {
-    var r = run(t), live = on(t), name = t.area === 'living_room' ? 'Living room TV' : place(t).replace("'s room", "'s TV"), whole = can(t, 'launch_app');
+    var r = run(t), live = on(t), name = t.area === 'living_room' ? 'Living room TV' : place(t).replace("'s room", "'s TV"), whole = can(t, 'launch_app') && t.apps.length > 0;
     return '<section style="position:absolute;left:44px;top:254px;width:' + (whole ? 540 : 720) + 'px"><h2 class="clip">' + esc(name) + '</h2>'
-      + (t.state === 'away' ? '<div class="empty" style="font-size:28px">It is not answering. It may be unplugged.</div>'
+      + (t.state === 'away' ? '<div class="empty" style="font-size:28px">It is off or unplugged. Turn it on with its own remote.</div>'
         : !live && can(t, 'power_on') ? '<button class="card go" data-x="tv:' + t.id + '|power_on" style="width:100%;height:150px;margin-top:12px;flex-direction:row;font-size:32px;gap:20px">' + draw('power', 52) + 'Turn on</button>'
         : '<div class="keys">' + key(t, 'volume_down', 'down', 'Quieter', '', 50) + key(t, r[0], r[1], r[2], ' go', 60) + key(t, 'volume_up', 'up', 'Louder', '', 50) + key(t, 'volume_mute', 'mute', 'Mute') + (can(t, 'navigate') ? '<button class="card" data-do="arrows:' + t.id + '" style="border-width:1px;font-size:24px;font-weight:600;flex-direction:row">' + draw('arrows', 34) + 'Arrows</button>' : '<span></span>') + key(t, 'power_off', 'power', 'Turn off') + '</div>')
-      + (whole || t.state === 'away' ? '' : '<p style="font-size:22px;color:var(--tx2);margin-top:18px">To open apps here and turn it off, this TV has to be paired with Greg once.</p>') + '</section>'
+      + (whole || t.state === 'away' || can(t, 'power_off') ? '' : '<p style="font-size:22px;color:var(--tx2);margin-top:18px">To open apps here and turn it off, this TV has to be paired with Greg once.</p>') + '</section>'
       + (whole ? '<section style="position:absolute;left:616px;right:44px;top:254px"><h2>Put something on</h2><div class="apps">' + t.apps.slice(0, t.id === 'roku.living_room' ? 8 : 9).map(function (a, i) { return '<button class="card" data-x="put:' + t.id + '|' + i + '">' + esc(a.name) + '</button>'; }).join('') + (t.id === 'roku.living_room' ? '<button class="card" data-do="shows" style="background:var(--kidsbg);flex-direction:row">' + ic('star', 30) + 'For kids</button>' : '') + '</div></section>' : '');
   }
   PAGES.entertainment = function (now) {
