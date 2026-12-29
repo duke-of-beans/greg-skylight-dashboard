@@ -38,7 +38,7 @@ var Wall = (function () {
   function isAhead(e, now) { return !e.allDay && when(e.start) - now > -10 * MIN; }
   // The next thing: Dad's first when two are close, since this is his kitchen.
   function nextEvent(events, now) {
-    var limit = +addDays(now, 2);
+    var limit = addDays(now, 2).setHours(0, 0, 0, 0); // today and tomorrow, to the minute
     var ahead = events.filter(function (e) { return isAhead(e, now) && when(e.start) < limit; })
       .sort(function (a, b) { return when(a.start) - when(b.start); });
     if (!ahead.length) return null;
