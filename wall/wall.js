@@ -99,7 +99,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   }
 
   // ── Photos ────────────────────────────────────────────────
-  var shots = [], shot = -1, face = 0; // each { id, url, w, h, taken }
+  var shots = [], shot = -1; // each { id, url, w, h, taken }
   // What this screen has shown, oldest first, so a restart or the hourly look at the albums does not start over.
   var seen = load('seen', []), unsaved = 0;
   function shown(p) {
@@ -118,8 +118,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
       save('album', shots.slice(0, 150));
     }).catch(function () { photoTimer = setTimeout(fetchPhotos, photoWait); photoWait = Math.min(photoWait * 2, 300000); });
   }
-  var framing = false, pic = 0, picTurn = 0;
-  // Every picture put up, in order, so a swipe can go back: each entry is one photo, or two tall ones side by side.
+  var framing = false;
+  // Every picture put up, in order, so a finger can go back: each entry is one photo, or two tall ones side by side.
   var trail = [], where = -1, swiped = 0;
   function fresh(pairs) {
     var one = shots[shot = (shot + 1) % shots.length], two = shots[(shot + 1) % shots.length];
@@ -132,34 +132,72 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     while (!p && --id >= 0) p = shots.filter(function (x) { return Wall.photoId(x) === seen[id]; })[0] || null;
     return p;
   }
-  // The next picture (1) or the one before it (-1). by: a finger did it, so it moves with the hand and stays a while.
-  function turnTo(dir, by) {
-    if (!shots.length) return;
-    if (dir < 0 && where > 0) where--;
-    else if (dir < 0) { var old = before(); if (!old) return; trail.unshift([old]); where = 0; }
-    else if (where < trail.length - 1) where++;
-    else {
-      trail.push(fresh(framing)); trail[trail.length - 1].forEach(shown);
-      if (trail.length > 200) trail.shift(); where = trail.length - 1;
+  // The pictures either side of the one that is up: 1 is the next, -1 the one before it.
+  function beside(dir) {
+    if (dir > 0) {
+      if (where === trail.length - 1) { if (!shots.length) return null; trail.push(fresh(framing)); if (trail.length > 200) { trail.shift(); where--; } }
+      return trail[where + 1];
     }
-    if (by) swiped = Date.now();
-    if (framing) framePics(trail[where], by && dir); else homePic(trail[where][0], by && dir);
+    if (where < 0) return null;
+    if (!where) { var p = before(); if (!p) return null; trail.unshift([p]); trail[0].up = true; where = 1; }
+    return trail[where - 1];
   }
-  function slide(el, dir) {
-    el.parentNode.classList.toggle('quick', !!dir);
-    if (!dir) { el.style.transform = ''; return; }
-    el.style.transition = 'none'; el.style.transform = 'translateX(' + dir * 9 + '%)'; el.getBoundingClientRect(); // settle it there first
-    el.style.transition = ''; el.style.transform = '';
-  }
+  function moveTo(e) { where = trail.indexOf(e); if (!e.up) { e.up = true; e.forEach(shown); } }
+  function drop(e) { var i = trail.indexOf(e); if (i >= 0) { trail.splice(i, 1); if (i < where) where--; } } // it would not load
+
+  // Two places show them, the home page and the photo frame. Each has three layers: the one that is up and one for each side.
+  function deck(sel, hang) { return { els: all(sel), at: 0, turn: 0, hang: hang }; }
   var onHome = null, resting = null; // the photo on the home page; and { at, busy } once somebody taps it
+  var FRAME = deck('#frame .pic', function (el, e, ims) {
+    var row = el.querySelector('.row'), c = el.querySelector('canvas').getContext('2d'), shape = e[0].w / e[0].h;
+    row.textContent = ''; ims.forEach(function (im) { row.appendChild(im); });
+    el.classList.toggle('fill', ims.length < 2 && shape > 1.45 && shape < 2.2);
+    c.filter = 'blur(5px)'; ims.forEach(function (im, i) { var w = 112 / ims.length; c.drawImage(im, -8 + i * w, -8, w, 70); });
+  });
+  var HOMEPIC = deck('#photo .shot', function (el, e) { el.style.backgroundImage = 'url("' + sized(e[0]).replace(/"/g, '%22') + '")'; });
+  HOMEPIC.one = true;
+  function now3() { return framing ? FRAME : HOMEPIC; }
+  // As many dots as this screen has, and no play button on a film's still.
+  function sized(p) { var k = Math.min(1920 / innerWidth, window.devicePixelRatio || 1); return /^file:/.test(p.url) ? p.url : p.url + '=w' + Math.round(innerWidth * k) + '-h' + Math.round(innerHeight * k) + '-no'; }
+  function picture(p, done) { var im = new Image(); im.alt = ''; im.onload = function () { done(im); }; im.onerror = function () { done(null); }; im.src = sized(p); }
+  function put3(D, el, e, done) {
+    done = done || function () {};
+    if (el._e === e) { if (el._ok) done(true); else el._then = done; return; }
+    el._e = e; el._ok = false; el._then = done;
+    var ims = [], left = 0, list = D.one ? e.slice(0, 1) : e;
+    list.forEach(function (p, i) {
+      left++; picture(p, function (im) {
+        ims[i] = im; if (--left || el._e !== e) return;
+        ims = ims.filter(Boolean); if (ims.length) { D.hang(el, e, ims); el._ok = true; } else el._e = null;
+        var then = el._then; el._then = null; if (then) then(ims.length > 0);
+      });
+    });
+  }
+  function layer(D, dir) { return D.els[(D.at + (dir > 0 ? 1 : 2)) % 3]; }
+  function face(D, el, e) {
+    D.at = D.els.indexOf(el); D.els.forEach(function (x) { x.classList.toggle('on', x === el); });
+    moveTo(e); if (D === HOMEPIC) onHome = e[0];
+  }
+  // Nobody asked: the next one fades in, and the one after it is fetched so it is ready for a finger.
+  function turnTo() {
+    var D = now3(), e, turn = ++D.turn; if (drag || !shots.length || !(e = beside(1))) return;
+    put3(D, layer(D, 1), e, function (ok) {
+      if (!ok) return drop(e);
+      if (turn !== D.turn || drag) return;
+      face(D, layer(D, 1), e); var n = beside(1); if (n) n.forEach(function (p) { new Image().src = sized(p); });
+    });
+  }
+  function nextShot() {
+    if (Date.now() - swiped < 20000) return; // just picked by hand: let it be looked at
+    if (framing || view === 'home') turnTo();
+  }
   // A tap on the home page's photo opens that very photo and leaves the wall as a photo frame until it is touched.
   function rest() {
-    var p = onHome, turn = ++picTurn; if (!p) return;
-    picture(p, function (im) {
-      if (!im || turn !== picTurn || view !== 'home') return;
+    var e = trail[where], turn = ++FRAME.turn; if (!e || !onHome) return;
+    put3(FRAME, layer(FRAME, 1), e, function (ok) {
+      if (!ok || turn !== FRAME.turn || view !== 'home') return;
       resting = { at: Date.now(), busy: Wall.homeMode(events(), T(), false) === 'list' }; calendarOpen = false; framing = true;
-      all('#frame .pic').forEach(function (e) { e.classList.remove('on'); });
-      hang([im], im.naturalWidth / im.naturalHeight, turn); swiped = Date.now(); draw();
+      face(FRAME, layer(FRAME, 1), e); swiped = Date.now(); draw();
     });
   }
   // Something is on within the hour: a tap still shows the photo, but only for five minutes.
@@ -167,61 +205,72 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   function showFrame(on, dim) {
     on = on && shots.length > 0;
     $('frame').classList.toggle('on', on); $('frame').classList.toggle('dim', dim);
-    if (on !== framing) { framing = on; if (on) turnTo(1); }
+    if (on === framing) return;
+    if (drag) endDrag(0); framing = on; if (on) return turnTo();
+    var e = trail[where], el = layer(HOMEPIC, 1); if (e) put3(HOMEPIC, el, e, function (ok) { if (ok && !framing && trail[where] === e) face(HOMEPIC, el, e); }); // home keeps the one just looked at
   }
-  function sized(p) { return /^file:/.test(p.url) ? p.url : p.url + '=w1920-h1080-no'; } // the whole picture, and no play button on a film's still
-  function picture(p, done) { var im = new Image(); im.alt = ''; im.onload = function () { done(im); }; im.onerror = function () { done(null); }; im.src = sized(p); }
-  function framePics(e, dir) {
-    var turn = ++picTurn, one = e[0];
-    picture(one, function (a) {
-      if (!a) return;
-      if (!e[1]) return hang([a], one.w / one.h, turn, dir);
-      picture(e[1], function (b) { hang(b ? [a, b] : [a], one.w / one.h, turn, dir); });
-    });
-  }
-  function hang(ims, shape, turn, dir) {
-    if (turn !== picTurn) return;
-    var els = all('#frame .pic'), to = els[pic = 1 - pic], row = to.querySelector('.row'), c = to.querySelector('canvas').getContext('2d');
-    row.textContent = ''; ims.forEach(function (im) { row.appendChild(im); });
-    to.classList.toggle('fill', ims.length < 2 && shape > 1.45 && shape < 2.2);
-    c.filter = 'blur(5px)'; ims.forEach(function (im, i) { var w = 112 / ims.length; c.drawImage(im, -8 + i * w, -8, w, 70); });
-    slide(to, dir); to.classList.add('on'); els[1 - pic].classList.remove('on');
-  }
-  function nextShot() {
-    if (Date.now() - swiped < 20000) return; // just picked by hand: let it be looked at
-    if (framing || view === 'home') turnTo(1);
-  }
-  var homeTurn = 0;
-  function homePic(p, dir) {
-    var img = new Image(), url = sized(p), turn = ++homeTurn;
-    img.onload = function () {
-      if (turn !== homeTurn) return;
-      onHome = p;
-      var els = all('#photo .shot'), to = els[face = 1 - face];
-      to.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
-      slide(to, dir); to.classList.add('on'); els[1 - face].classList.remove('on');
-    };
-    img.src = url;
-  }
-  // A finger drawn across a photo, at rest or on the home page: left for the next one, right for the one before.
+
+  // ── A finger on the photos ────────────────────────────────
+  // The picture goes where the finger goes and stays there while it is held, with its neighbour coming in beside it.
+  // Let go past a quarter of the way, or with a flick, and it turns; otherwise it slides back.
   // Touch events, because the oldest tablet here has nothing newer that survives a drag.
-  var from = null;
-  function swipe(x, y) {
-    var a = from; from = null; if (!a) return false;
-    var dx = x - a.x, dy = y - a.y; if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return false;
-    if (!framing) touched = Date.now();
-    turnTo(dx < 0 ? 1 : -1, true); return true;
+  var drag = null, from = null, dragged = 0;
+  function lay(el, x, ms) { el.style.transition = ms ? 'transform ' + ms + 'ms cubic-bezier(.2,.8,.3,1)' : 'none'; el.style.opacity = 1; el.style.transform = 'translate3d(' + x + 'px,0,0)'; }
+  function plain3(D) {
+    D.els.forEach(function (el) { el.style.transition = 'none'; el.style.opacity = el.style.transform = el.style.visibility = ''; });
+    D.els[0].getBoundingClientRect(); D.els.forEach(function (el) { el.style.transition = ''; });
+  }
+  function offer(D) { [1, -1].forEach(function (dir) { var e = beside(dir); if (e) put3(D, layer(D, dir), e); }); }
+  function startDrag(x) {
+    var D = now3(); D.turn++; offer(D);
+    drag = { D: D, x: x, w: D.els[0].parentNode.clientWidth, dx: 0, last: [], cur: D.els[D.at], sides: { '1': layer(D, 1), '-1': layer(D, -1) } };
+  }
+  function ready(dir) { var e = trail[where + dir], el = drag.sides[dir]; return e && el._e === e && el._ok ? e : null; }
+  function dragTo(x, t) {
+    var d = drag, raw = x - d.x, dir = raw < 0 ? 1 : -1;
+    d.dx = ready(dir) ? raw : raw * 0.3; // nothing there, or not here yet: it gives a little and no more
+    d.last.push([t, x]); while (d.last.length > 2 && t - d.last[0][0] > 120) d.last.shift();
+    lay(d.cur, d.dx);
+    [1, -1].forEach(function (k) { var el = d.sides[k], show = k === dir && ready(k); lay(el, d.dx + k * d.w); el.style.visibility = show ? '' : 'hidden'; });
+  }
+  function endDrag(dir) {
+    var d = drag, e = dir && ready(dir); if (!d) return;
+    clearTimeout(d.timer); drag = null; swiped = Date.now(); if (!framing) touched = Date.now();
+    if (e) face(d.D, d.sides[dir], e);
+    plain3(d.D);
+  }
+  function letGo(t) {
+    var d = drag, a = d.last[0], z = d.last[d.last.length - 1], v = a && z[0] > a[0] ? (z[1] - a[1]) / (z[0] - a[0]) : 0, dir = d.dx < 0 ? 1 : -1;
+    if (z && t - z[0] > 120) v = 0; // held still before letting go
+    if (!ready(dir) || !(Math.abs(d.dx) > d.w / 4 && v * dir < 0.3 || -v * dir > 0.35)) dir = 0;
+    var side = d.dx < 0 ? 1 : -1, end = -dir * d.w, ms = Math.max(140, Math.min(300, Math.abs(end - d.dx) / d.w * 400));
+    lay(d.cur, end, ms); lay(d.sides[side], end + side * d.w, ms); d.timer = setTimeout(function () { if (drag === d) endDrag(dir); }, ms + 20);
+    d.going = dir;
   }
   function onPhoto(x, y) {
     if ($('frame').classList.contains('on')) return true;
     if (view !== 'home' || sheetFn) return false;
     var b = $('photo').getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
   }
-  var dragged = 0;
-  document.addEventListener('touchstart', function (e) { var t = e.touches[0]; from = e.touches.length === 1 && onPhoto(t.clientX, t.clientY) ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
-  document.addEventListener('touchend', function (e) { var t = e.changedTouches[0]; if (swipe(t.clientX, t.clientY)) dragged = Date.now(); }, { passive: true });
-  document.addEventListener('touchcancel', function () { from = null; }, { passive: true });
-  // A swipe is not also a tap.
+  document.addEventListener('touchstart', function (e) {
+    var t = e.touches[0];
+    if (e.touches.length > 1) { if (drag && drag.going === undefined) letGo(e.timeStamp); from = null; return; }
+    if (drag) endDrag(drag.going || 0); // still sliding from the last one: finish it, and follow the finger again
+    from = shots.length && onPhoto(t.clientX, t.clientY) ? { x: t.clientX, y: t.clientY } : null; if (from) offer(now3());
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    var t = e.touches[0]; if (!from) return;
+    if (!from.on) {
+      var dx = Math.abs(t.clientX - from.x), dy = Math.abs(t.clientY - from.y); if (dx < 8 && dy < 8) return;
+      if (dy > dx) { from = null; return; }
+      from.on = true; startDrag(t.clientX);
+    }
+    if (e.cancelable) e.preventDefault(); if (drag) dragTo(t.clientX, e.timeStamp);
+  }, { passive: false });
+  function lift(e) { if (from && from.on) { dragged = Date.now(); if (drag && drag.going === undefined) { if (drag.last.length) letGo(e.timeStamp); else endDrag(0); } } from = null; }
+  document.addEventListener('touchend', lift, { passive: true });
+  document.addEventListener('touchcancel', lift, { passive: true });
+  // A drag is not also a tap.
   document.addEventListener('click', function (e) { if (Date.now() - dragged < 500) { e.stopPropagation(); e.preventDefault(); } }, true);
 
   // One day at a glance, for its own page.
@@ -552,7 +601,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     }, 60000);
   }
   function wake() {
-    wokenUntil = Date.now() + 180000; resting = null; picTurn++; stir(); draw();
+    wokenUntil = Date.now() + 180000; resting = null; FRAME.turn++; stir(); draw();
   }
   ['night', 'frame'].forEach(function (id) { $(id).addEventListener('click', function (e) { e.stopPropagation(); wake(); }); });
   // Sentinel holds this open until someone talks to Greg, then answers at once.
@@ -572,8 +621,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     go(v); wokenUntil = Date.now() + 120000;
     if (d.view === 'calendar') fetchHome(); if (d.view === 'grocery') fetchHouse();
   };
-  if (window.__still) window.__nextPic = function () { turnTo(1); };
-  window.wallTest = { wake: wake, idle: function (min) { touched = Date.now() - min * 60000; draw(); }, photos: function (list) { shots = list; shot = -1; trail = []; where = -1; draw(); }, showing: function () { return trail[where]; }, set: function (o) { if (o.home) home = o.home; if (o.lists) lists = o.lists; if (o.kid) kid = o.kid; if (o.wx) wx = o.wx; if (o.settings) Object.assign(set, o.settings); if (o.recipes) recipes = o.recipes; if (o.shows) shows = o.shows; draw(); }, go: go };
+  if (window.__still) window.__nextPic = turnTo;
+  window.wallTest = { wake: wake, idle: function (min) { touched = Date.now() - min * 60000; draw(); }, photos: function (list) { shots = list; shot = -1; trail = []; where = -1; draw(); }, showing: function () { return trail[where]; }, next: turnTo, set: function (o) { if (o.home) home = o.home; if (o.lists) lists = o.lists; if (o.kid) kid = o.kid; if (o.wx) wx = o.wx; if (o.settings) Object.assign(set, o.settings); if (o.recipes) recipes = o.recipes; if (o.shows) shows = o.shows; draw(); }, go: go };
   // What more.js builds on.
   window.WALL = { fetchRecipes: fetchRecipes, HOME: HOME, $: $, all: all, esc: esc, put: put, ic: ic, dot: dot, load: load, save: save, get: get, ask: ask, act: act, why: why, T: T, set: set, WHO: WHO, PAGES: PAGES, TITLES: TITLES, DO: DO, X: X, FORM: FORM, OPEN: OPEN, PLAY: PLAY, BEASTS: BEASTS, beast: beast,
     sheet: sheet, sheetHead: sheetHead, redrawSheet: redrawSheet, closeSheet: closeSheet, toast: toast, draw: draw, go: go, addTo: addTo, tone: tone, say: say, bridge: bridge, openApp: openApp, changeHome: changeHome, fetchHouse: fetchHouse,
