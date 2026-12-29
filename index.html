@@ -522,6 +522,20 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     }).catch(function () {});
   }
   var framing = false, pic = 0, picTurn = 0;
+  var onHome = null, resting = null; // the photo on the home page; and { at, busy } once somebody taps it
+  // A tap on the home page's photo opens that very photo and leaves the wall as a photo frame until it is touched.
+  function rest() {
+    var p = onHome, turn = ++picTurn; if (!p) return;
+    picture(p, function (im) {
+      if (!im || turn !== picTurn || view !== 'home') return;
+      resting = { at: Date.now(), busy: Wall.homeMode(events(), T(), false) === 'list' }; calendarOpen = false; framing = true;
+      if (shots.indexOf(p) >= 0) shot = shots.indexOf(p);
+      all('#frame .pic').forEach(function (e) { e.classList.remove('on'); });
+      hang([im], im.naturalWidth / im.naturalHeight, turn); draw();
+    });
+  }
+  // Something is on within the hour: a tap still shows the photo, but only for five minutes.
+  function atRest() { if (resting && resting.busy && Date.now() - resting.at > 300000) resting = null; return resting; }
   function showFrame(on, dim) {
     on = on && shots.length > 0;
     $('frame').classList.toggle('on', on); $('frame').classList.toggle('dim', dim);
@@ -548,11 +562,13 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     to.classList.add('on'); els[1 - pic].classList.remove('on');
   }
   function nextShot() {
+    if (resting && Date.now() - resting.at < 15000) return; // just opened: let it be looked at
     if (framing) return nextPic();
     if (!shots.length || view !== 'home') return;
     shot = (shot + 1) % shots.length;
-    var img = new Image(), url = sized(shots[shot]);
+    var img = new Image(), p = shots[shot], url = sized(p);
     img.onload = function () {
+      onHome = p;
       var els = all('#photo .shot'), to = els[face = 1 - face];
       to.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
       to.classList.add('on'); els[1 - face].classList.remove('on');
@@ -591,8 +607,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     var late = Wall.inWindow(now, set.offFrom, set.offTo) && Date.now() > wokenUntil, dark = late && (set.overnight === 'clock' || set.overnight === 'black');
     $('night').classList.toggle('on', dark); $('night').classList.toggle('blank', set.overnight === 'black'); if (bridge('screenLight')) Greg.screenLight(dark ? 1 : late ? 10 : 100);
     if (window.gregDisplay.leftOpen && window.gregDisplay.leftOpen(touched)) window.gregDisplay.close();
-    var left = view === 'home' && !calendarOpen && !sheetFn && !$('gregDisplay').classList.contains('open') && set.frameAfter > 0 && Date.now() - touched > set.frameAfter * 60000;
-    showFrame(!dark && left && Wall.homeMode(events(), now, false) !== 'list', late);
+    var left = view === 'home' && !calendarOpen && !sheetFn && !$('gregDisplay').classList.contains('open') && (atRest() || set.frameAfter > 0 && Date.now() - touched > set.frameAfter * 60000);
+    showFrame(!dark && !!left && (!!resting && resting.busy || Wall.homeMode(events(), now, false) !== 'list'), late);
   }
   function drawHome(now) {
     var ev = events(), next = Wall.nextEvent(ev, now);
@@ -801,7 +817,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   // ── Moving around ─────────────────────────────────────────
   function go(v, alone) {
     if (v !== view) closeSheet();
-    view = v; if (v !== 'home') calendarOpen = false; if (v !== 'plan') monthOpen = false;
+    view = v; if (!alone) resting = null; if (v !== 'home') calendarOpen = false; if (v !== 'plan') monthOpen = false;
     $('home').classList.toggle('on', v === 'home'); $('page').classList.toggle('on', v !== 'home'); $('page').classList.toggle('asking', v === 'askgreg');
     $('body')._h = null; if (!alone) stir(); draw();
     if (window.__still) return;
@@ -844,7 +860,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   document.addEventListener('click', function (e) {
     stir();
     if (e.target.id === 'sheet') return closeSheet();
-    var t = e.target.closest('[data-go],[data-do],[data-item],[data-step],[data-extra],[data-day],[data-app],[data-play],[data-look-pick],[data-set],[data-quick],[data-ev],[data-note],[data-beast],[data-shape],[data-x]'); if (!t) return;
+    var t = e.target.closest('[data-go],[data-do],[data-item],[data-step],[data-extra],[data-day],[data-app],[data-play],[data-look-pick],[data-set],[data-quick],[data-ev],[data-note],[data-beast],[data-shape],[data-x]');
+    if (!t) { var b = view === 'home' && !sheetFn && $('photo').getBoundingClientRect(); if (b && e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom) rest(); return; }
     var d = t.dataset, a;
     if (d.x) { a = d.x.split(':'); X[a[0]](a.slice(1).join(':'), t); }
     else if (d.go) go(d.go);
@@ -877,7 +894,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   // A touch on the photos, or talking to Greg, brings the wall up. The touch never
   // presses what is underneath.
   function wake() {
-    wokenUntil = Date.now() + 180000; stir(); draw();
+    wokenUntil = Date.now() + 180000; resting = null; picTurn++; stir(); draw();
   }
   ['night', 'frame'].forEach(function (id) { $(id).addEventListener('click', function (e) { e.stopPropagation(); wake(); }); });
   // Sentinel holds this open until someone talks to Greg, then answers at once.
