@@ -112,7 +112,7 @@
   }
   // Timers, and reminders that have come due: both ring, neither speaks. Tap one to stop it.
   var timers = W.load('timers', []), told = W.load('reminded', []), rang = 0, RING = 120000, KEEP = 600000;
-  function dueReminders(now) { return Wall.reminders(W.home().events || [], new Date(now), !!window.ROOM).filter(function (e) { return told.indexOf(e.id + e.start) < 0; }); }
+  function dueReminders(now) { return Wall.reminders(W.home().events || [], new Date(now), window.ROOM).filter(function (e) { return told.indexOf(e.id + e.start) < 0; }); }
   function addTimer(secs, name) { timers.push({ end: Date.now() + secs * 1000, name: name || '', secs: +secs }); W.save('timers', timers); tickTimers(); }
   X.timer = function (m) { addTimer(m * 60, dish ? dish.name : ''); };
   X.timeroff = function (i) { timers.splice(+i, 1); W.save('timers', timers); tickTimers(); };

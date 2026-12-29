@@ -18,7 +18,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   function save(k, v) { try { localStorage.setItem('wall.' + k, JSON.stringify(v)); } catch (e) {} }
   // ?room is a second screen in someone's bedroom: the same wall, but black at night, silent,
   // and it stays asleep when somebody talks to Greg in the kitchen.
-  var ROOM = window.ROOM = /[?&]room\b/.test(location.search);
+  // ?room alone is David's; ?room=dads_room says whose. Everywhere else ROOM is false.
+  var ROOM = window.ROOM = /[?&]room\b/.test(location.search) && (/[?&]room=(dads_room)\b/.exec(location.search) || [0, 'davids_room'])[1];
   function bridge(name) { return typeof Greg !== 'undefined' && Greg && typeof Greg[name] === 'function'; }
   function get(url, ms, opts) {
     var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms || 12000);

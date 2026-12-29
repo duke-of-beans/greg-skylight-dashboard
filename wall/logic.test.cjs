@@ -100,7 +100,8 @@ test('a reminder rings from its moment for ten minutes, and Dad\'s stay out of D
   const r = ev('Reminder: Call the dentist', '2026-12-29T14:05:00-08:00'), dad = ev('reminder: pills', '2026-12-29T14:08:00-08:00', 'dad');
   const all = [r, dad, eye, ev('Reminder: Trash day', '2026-12-29'), ev('Reminder: later', '2026-12-29T14:30:00-08:00'), ev('Reminder: long ago', '2026-12-29T13:00:00-08:00')];
   assert.deepEqual(W.reminders(all, now, false).map((e) => e.title), [r.title, dad.title]);
-  assert.deepEqual(W.reminders(all, now, true).map((e) => e.title), [r.title]);
+  assert.deepEqual(W.reminders(all, now, 'davids_room').map((e) => e.title), [r.title]);
+  assert.deepEqual(W.reminders(all, now, 'dads_room').map((e) => e.title), [dad.title], 'and David\'s out of Dad\'s');
 });
 
 test('an event over several days says how long it runs, and shows on each of them', () => {

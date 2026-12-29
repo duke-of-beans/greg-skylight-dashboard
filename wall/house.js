@@ -124,7 +124,7 @@
   // Rooms with something to control are buttons; the rest are there so people can find their way.
   W.TITLES.map = 'House';
   W.OPEN.map = fetchHouse;
-  var chosen = ROOM ? 'davids_room' : 'living_room';
+  var chosen = ROOM || 'living_room';
   var TVAT = { dads_room: [122, 214], davids_room: [212, 357], living_room: [806, 46] };
   X.room = function (id) { chosen = id; W.draw(); };
   function pc(x, y, w, h) { return 'left:' + (x / 8.51).toFixed(2) + '%;top:' + (y / 5.88).toFixed(2) + '%;' + (w ? 'width:' + (w / 8.51).toFixed(2) + '%;height:' + (h / 5.88).toFixed(2) + '%;' : ''); }
@@ -134,7 +134,7 @@
   }
   function tvRoom(id, name, x, y, w, h, here) {
     var t = tvIn(id);
-    return room(id, name, x, y, w, h, (t ? '<span>' + esc(doing(t)) + '</span>' : '') + (here ? '<span class="here low">' + ic('house', 26) + 'You are here</span>' : ''), (t && on(t) ? ' lit' : '') + (id === 'living_room' ? ' porch' : ''))
+    return room(id, name, x, y, w, h, (t ? '<span>' + esc(doing(t)) + '</span>' : '') + (here ? '<span class="here' + (id === 'dads_room' ? '' : ' low') + '">' + ic('house', 26) + 'You are here</span>' : ''), (t && on(t) ? ' lit' : '') + (id === 'living_room' ? ' porch' : ''))
       + (t ? '<i class="at" style="' + pc(TVAT[id][0], TVAT[id][1]) + '">' + screen(t, 58) + '</i>' : '');
   }
   function plain(name, x, y, w, h, extra) { return '<div class="rm quiet" style="' + pc(x, y, w, h) + '"><b>' + name + '</b>' + (extra || '') + '</div>'; }
@@ -154,7 +154,7 @@
     var c = house.climate, floor = Math.round(c && c.inside !== null ? c.inside : 0);
     return '<div class="mapwrap"><div class="map">'
       + room('hall', 'Hall', 243, 249, 344, 339, floor ? '<em>' + floor + '°</em>' : '', ' hall')
-      + tvRoom('dads_room', WHO.dad + "'s room", 0, 0, 383, 249) + tvRoom('living_room', 'Living room', 383, 0, 468, 249) + tvRoom('davids_room', WHO.david + "'s room", 0, 249, 243, 339, ROOM)
+      + tvRoom('dads_room', WHO.dad + "'s room", 0, 0, 383, 249, ROOM === 'dads_room') + tvRoom('living_room', 'Living room', 383, 0, 468, 249) + tvRoom('davids_room', WHO.david + "'s room", 0, 249, 243, 339, ROOM === 'davids_room')
       + plain('Bathroom', 243, 473, 212, 115) + plain('Laundry', 339, 331, 116, 142) + plain('Dining room', 587, 249, 264, 109)
       + plain('Kitchen', 554, 358, 297, 230, '<span class="here">' + (ROOM ? ic('tv', 26) + 'Wall screen' : ic('house', 26) + 'You are here') + '</span>')
       + door(407, 0, 71) + door(260, 249, 91) + door(243, 274) + door(271, 473, 44) + door(339, 397) + door(455, 407) + door(480, 588, 63)
@@ -178,7 +178,10 @@
   }
   PAGES.entertainment = function (now) {
     var tvs = fresh() ? house.tvs : [], t = tvs.filter(function (x) { return x.id === pick; })[0]; if (!t) pick = 'here';
-    return '<div class="wheres">' + tile('here', '<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width:42px;height:42px"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M11 17h2"/></svg>', 'This screen', ROOM ? WHO.david + "'s room" : 'Kitchen') + tvs.map(function (x) { return tile(x.id, screen(x, 46), place(x), doing(x), on(x)); }).join('') + '</div>' + (t ? remote(t) : here(now));
+    // Dad's screen is a photo frame with no apps of its own: his TV is what he puts things on.
+    if (ROOM === 'dads_room' && !t && tvs.length) { t = tvs.filter(function (x) { return x.area === ROOM; })[0] || tvs[0]; pick = t.id; }
+    if (ROOM === 'dads_room' && !t) return '<div class="empty" style="position:absolute;left:44px;top:120px;font-size:28px">The TVs are not answering right now.</div>';
+    return '<div class="wheres">' + (ROOM === 'dads_room' ? '' : tile('here', '<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width:42px;height:42px"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M11 17h2"/></svg>', 'This screen', ROOM ? WHO.david + "'s room" : 'Kitchen')) + tvs.map(function (x) { return tile(x.id, screen(x, 46), place(x), doing(x), on(x)); }).join('') + '</div>' + (t ? remote(t) : here(now));
   };
   DO.arrows = function (id) {
     W.sheet(function () {
