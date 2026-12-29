@@ -109,12 +109,18 @@ var Wall = (function () {
     return 0;
   }
   // Shuffled, with this week in other years coming round about every fifth picture.
-  function albumOrder(photos, now, random) {
-    var rest = photos.slice();
+  // Never the same photo again until every other one has had its turn. What has not been shown comes first, shuffled,
+  // with one from this week in another year every eighth; then what has, the longest ago first. seen: ids, oldest first.
+  function photoId(p) { return p.id || p.url.slice(-12); }
+  function albumOrder(photos, now, random, seen) {
+    var last = {}, rest, old, then, out = [];
+    (seen || []).forEach(function (id, n) { last[id] = n + 1; });
+    rest = photos.filter(function (p) { return !last[photoId(p)]; });
+    old = photos.filter(function (p) { return last[photoId(p)]; }).sort(function (a, b) { return last[photoId(a)] - last[photoId(b)]; });
     for (var i = rest.length - 1; i > 0; i--) { var j = Math.floor(random() * (i + 1)), t = rest[i]; rest[i] = rest[j]; rest[j] = t; }
-    var then = rest.filter(function (p) { return yearsAgo(p.taken, now); }), out = [];
-    rest.filter(function (p) { return !yearsAgo(p.taken, now); }).forEach(function (p, n) { if (n % 4 === 0 && then.length) out.push(then.shift()); out.push(p); });
-    return out.concat(then);
+    then = rest.filter(function (p) { return yearsAgo(p.taken, now); });
+    rest.filter(function (p) { return !yearsAgo(p.taken, now); }).forEach(function (p, n) { if (n % 7 === 0 && then.length) out.push(then.shift()); out.push(p); });
+    return out.concat(then, old);
   }
   // A birthday is everyone's: it does not say whose calendar it came from, and
   // the same one on two calendars shows once.
@@ -140,7 +146,7 @@ var Wall = (function () {
     return +(m[2] || m[1]) * (/^h/i.test(m[3]) ? 60 : 1);
   }
 
-  return { shareBirthdays: shareBirthdays, yearsAgo: yearsAgo, albumOrder: albumOrder, countdowns: countdowns, stepMinutes: stepMinutes, DAYS: DAYS, MONTHS: MONTHS, dayKey: dayKey, addDays: addDays, when: when, clock: clock, clockAp: clockAp, dayPhrase: dayPhrase,
+  return { shareBirthdays: shareBirthdays, yearsAgo: yearsAgo, albumOrder: albumOrder, photoId: photoId, countdowns: countdowns, stepMinutes: stepMinutes, DAYS: DAYS, MONTHS: MONTHS, dayKey: dayKey, addDays: addDays, when: when, clock: clock, clockAp: clockAp, dayPhrase: dayPhrase,
     monthDay: monthDay, allDayWords: allDayWords, onDay: onDay, eventsOn: eventsOn, isAhead: isAhead, nextEvent: nextEvent, until: until, reminders: reminders, homeMode: homeMode,
     following: following, label: label, inWindow: inWindow, look: look, routineNow: routineNow, two: two };
 })();
