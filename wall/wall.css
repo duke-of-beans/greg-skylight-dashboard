@@ -28,7 +28,7 @@ h1,h2,p{margin:0}
 #photo svg,#photo .shot{position:absolute;inset:0;width:100%;height:100%}
 #photo .shot{background-size:cover;background-position:center 30%;opacity:0;transition:opacity 1.6s ease}
 #photo .shot.on{opacity:1}
-#home,#frame{touch-action:none}#photo.quick .shot,#frame.quick .pic{transition:opacity .35s ease,transform .35s ease-out}
+#home,#frame{touch-action:none}
 .veil{position:absolute;left:0;right:0;pointer-events:none;transition:opacity .5s}
 /* Faces are never behind words: the photo has its own side and only its edge fades. */
 #home #photo{left:470px;height:478px;bottom:auto}#home.list #photo{left:0;right:auto;width:560px;height:calc(100% - 96px)}
@@ -103,7 +103,7 @@ h2{font-size:26px;font-weight:600;line-height:1.3}
    is the same photo, blurred at 96 pixels wide and stretched, which costs next to nothing. */
 #frame{position:fixed;inset:0;z-index:50;background:#0B0D10;color:#fff;opacity:0;visibility:hidden;transition:opacity 1.2s,visibility 0s 1.2s}
 #frame.on{opacity:1;visibility:visible;transition:opacity 1.2s}
-#frame .pic{position:absolute;inset:0;opacity:0;transition:opacity 1.8s ease}#frame .pic.on{opacity:1}
+#frame .pic{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity 1.8s ease}#frame .pic.on{opacity:1}
 #frame canvas{position:absolute;inset:-6%;width:112%;height:112%;filter:brightness(.55)}
 #frame .row{position:absolute;inset:0;display:flex;justify-content:center;gap:8px}#frame .row img{height:100%;max-width:100%;min-width:0;object-fit:contain}#frame .pic.fill img{width:100%;object-fit:cover;object-position:center 30%}
 #frame.dim .pic{filter:brightness(.5)}
