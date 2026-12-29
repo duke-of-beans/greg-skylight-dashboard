@@ -50,7 +50,7 @@ var Wall = (function () {
   }
   // Reminders whose moment has come, for ten minutes. Dad's do not ring in David's room.
   function reminders(events, now, room) {
-    return events.filter(function (e) { var late = now - when(e.start); return !e.allDay && /^reminder:/i.test(e.title) && late >= 0 && late < 10 * MIN && !(room && e.who === 'dad'); });
+    return events.filter(function (e) { var late = now - when(e.start); return !e.allDay && /^reminder:/i.test(e.title) && late >= 0 && late < 10 * MIN && !(room && e.who === (room === 'dads_room' ? 'david' : 'dad')); });
   }
   function until(e, now) {
     var ms = when(e.start) - now, mins = Math.round(ms / MIN);
