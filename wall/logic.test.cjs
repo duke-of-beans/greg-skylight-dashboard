@@ -59,10 +59,15 @@ test('photos: this week in other years comes round often', () => {
   assert.equal(W.yearsAgo(day('2025-07-04'), now), 0);
   assert.equal(W.yearsAgo(day('2025-12-30'), at('2027-01-01T10:00:00-08:00')), 1, 'across New Year');
   assert.equal(W.yearsAgo(null, now), 0);
-  const album = [...Array(20)].map((_, i) => ({ id: i, taken: day(i < 2 ? '2024-12-29' : '2025-06-01') }));
-  const order = W.albumOrder(album, now, () => 0.5);
+  const album = [...Array(20)].map((_, i) => ({ id: 'p' + i, taken: day(i < 2 ? '2024-12-29' : '2025-06-01') }));
+  const order = W.albumOrder(album, now, () => 0.5, []);
   assert.equal(order.length, 20); assert.equal(new Set(order).size, 20);
-  assert.deepEqual([order[0], order[5]].map((p) => p.id < 2), [true, true]);
+  assert.deepEqual([order[0], order[8]].map((p) => p.taken === day('2024-12-29')), [true, true], 'a memory now and then');
+  // Asked again every hour after showing five: nothing comes back until all twenty have had their turn.
+  const seen = [];
+  for (let hour = 0; hour < 4; hour++) W.albumOrder(album, now, Math.random, seen).slice(0, 5).forEach((p) => seen.push(p.id));
+  assert.equal(new Set(seen).size, 20);
+  assert.deepEqual(W.albumOrder(album, now, Math.random, seen).map((p) => p.id), seen, 'then the longest ago first');
 });
 test('countdowns', () => {
   const c = W.countdowns([ev('Dad\'s birthday', '2027-01-03'), bday, kids, ev('Christmas', '2026-12-25'), ev('Dad\'s birthday', '2027-01-03')], now, 45);

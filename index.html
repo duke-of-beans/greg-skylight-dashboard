@@ -376,12 +376,18 @@ var Wall = (function () {
     return 0;
   }
   // Shuffled, with this week in other years coming round about every fifth picture.
-  function albumOrder(photos, now, random) {
-    var rest = photos.slice();
+  // Never the same photo again until every other one has had its turn. What has not been shown comes first, shuffled,
+  // with one from this week in another year every eighth; then what has, the longest ago first. seen: ids, oldest first.
+  function photoId(p) { return p.id || p.url.slice(-12); }
+  function albumOrder(photos, now, random, seen) {
+    var last = {}, rest, old, then, out = [];
+    (seen || []).forEach(function (id, n) { last[id] = n + 1; });
+    rest = photos.filter(function (p) { return !last[photoId(p)]; });
+    old = photos.filter(function (p) { return last[photoId(p)]; }).sort(function (a, b) { return last[photoId(a)] - last[photoId(b)]; });
     for (var i = rest.length - 1; i > 0; i--) { var j = Math.floor(random() * (i + 1)), t = rest[i]; rest[i] = rest[j]; rest[j] = t; }
-    var then = rest.filter(function (p) { return yearsAgo(p.taken, now); }), out = [];
-    rest.filter(function (p) { return !yearsAgo(p.taken, now); }).forEach(function (p, n) { if (n % 4 === 0 && then.length) out.push(then.shift()); out.push(p); });
-    return out.concat(then);
+    then = rest.filter(function (p) { return yearsAgo(p.taken, now); });
+    rest.filter(function (p) { return !yearsAgo(p.taken, now); }).forEach(function (p, n) { if (n % 7 === 0 && then.length) out.push(then.shift()); out.push(p); });
+    return out.concat(then, old);
   }
   // A birthday is everyone's: it does not say whose calendar it came from, and
   // the same one on two calendars shows once.
@@ -407,7 +413,7 @@ var Wall = (function () {
     return +(m[2] || m[1]) * (/^h/i.test(m[3]) ? 60 : 1);
   }
 
-  return { shareBirthdays: shareBirthdays, yearsAgo: yearsAgo, albumOrder: albumOrder, countdowns: countdowns, stepMinutes: stepMinutes, DAYS: DAYS, MONTHS: MONTHS, dayKey: dayKey, addDays: addDays, when: when, clock: clock, clockAp: clockAp, dayPhrase: dayPhrase,
+  return { shareBirthdays: shareBirthdays, yearsAgo: yearsAgo, albumOrder: albumOrder, photoId: photoId, countdowns: countdowns, stepMinutes: stepMinutes, DAYS: DAYS, MONTHS: MONTHS, dayKey: dayKey, addDays: addDays, when: when, clock: clock, clockAp: clockAp, dayPhrase: dayPhrase,
     monthDay: monthDay, allDayWords: allDayWords, onDay: onDay, eventsOn: eventsOn, isAhead: isAhead, nextEvent: nextEvent, until: until, reminders: reminders, homeMode: homeMode,
     following: following, label: label, inWindow: inWindow, look: look, routineNow: routineNow, two: two };
 })();
@@ -514,11 +520,18 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   }
 
   // ── Photos ────────────────────────────────────────────────
-  var shots = [], shot = -1, face = 0; // each { url, w, h, taken }
+  var shots = [], shot = -1, face = 0; // each { id, url, w, h, taken }
+  // What this screen has shown, oldest first, so a restart or the hourly look at the albums does not start over.
+  var seen = load('seen', []), unsaved = 0;
+  function shown(p) {
+    var id = Wall.photoId(p), at = seen.lastIndexOf(id); if (at >= 0) seen.splice(at, 1);
+    seen.push(id); if (seen.length > 5000) seen.splice(0, seen.length - 5000);
+    if (++unsaved >= 4) { unsaved = 0; save('seen', seen); }
+  }
   function fetchPhotos() {
     ask('photos', 70000).then(function (d) {
       if (!d.photos.length) return;
-      var first = !shots.length; shots = Wall.albumOrder(d.photos, T(), Math.random); shot = -1; if (first) nextShot();
+      var first = !shots.length; shots = Wall.albumOrder(d.photos, T(), Math.random, seen); shot = -1; if (first) nextShot();
     }).catch(function () {});
   }
   var framing = false, pic = 0, picTurn = 0;
@@ -547,6 +560,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     if (!framing || !shots.length) return;
     var turn = ++picTurn, one = shots[shot = (shot + 1) % shots.length], two = shots[(shot + 1) % shots.length], pair = shots.length > 1 && one.w < one.h && two.w < two.h;
     if (pair) shot = (shot + 1) % shots.length;
+    shown(one); if (pair) shown(two);
     picture(one, function (a) {
       if (!a) return;
       if (!pair) return hang([a], one.w / one.h, turn);
@@ -568,7 +582,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     shot = (shot + 1) % shots.length;
     var img = new Image(), p = shots[shot], url = sized(p);
     img.onload = function () {
-      onHome = p;
+      onHome = p; shown(p);
       var els = all('#photo .shot'), to = els[face = 1 - face];
       to.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
       to.classList.add('on'); els[1 - face].classList.remove('on');
@@ -893,6 +907,16 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   document.addEventListener('pointerdown', function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-key'); if (k) { tone(+k, 0, 1.1); e.target.style.filter = 'brightness(1.25)'; setTimeout(function () { e.target.style.filter = ''; }, 180); } }, { passive: true });
   // A touch on the photos, or talking to Greg, brings the wall up. The touch never
   // presses what is underneath.
+  // A page that comes from Sentinel takes a new version by itself, once nobody is touching the screen.
+  function freshen() {
+    var mine = null;
+    setInterval(function () {
+      fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+        var now = r.ok && r.headers.get('Last-Modified'); if (!now) return;
+        if (mine && now !== mine && Date.now() - touched > 60000 && !sheetFn) location.reload(); else mine = mine || now;
+      }).catch(function () {});
+    }, 60000);
+  }
   function wake() {
     wokenUntil = Date.now() + 180000; resting = null; picTurn++; stir(); draw();
   }
@@ -927,7 +951,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   if (!window.__still) {
     fetchHome().then(function () { if (home.settings && ROOM) { set.names = home.settings.names || set.names; draw(); } else if (home.settings && home.settings.names !== set.names) changeHome({ settings: { names: set.names } }).catch(function () {}); }); fetchWeather(); fetchPhotos(); fetchHouse();
     // The bedroom screen loads this page from Sentinel, so a nightly reload is how it gets updates.
-    if (ROOM) setTimeout(function () { location.reload(); }, new Date(Date.now() + 86400000).setHours(4, 0, 0, 0) - Date.now()); else listen(); setInterval(draw, 5000); setInterval(fetchHome, 120000); setInterval(fetchHouse, 300000); fetchRecipes(); setInterval(fetchRecipes, 1800000); setInterval(fetchWeather, 1200000); setInterval(fetchPhotos, 3600000); setInterval(nextShot, 25000);
+    if (ROOM) freshen(); if (ROOM) setTimeout(function () { location.reload(); }, new Date(Date.now() + 86400000).setHours(4, 0, 0, 0) - Date.now()); else listen(); setInterval(draw, 5000); setInterval(fetchHome, 120000); setInterval(fetchHouse, 300000); fetchRecipes(); setInterval(fetchRecipes, 1800000); setInterval(fetchWeather, 1200000); setInterval(fetchPhotos, 3600000); setInterval(nextShot, 25000);
     setInterval(function () { if (view === 'household') fetchHouse(); if (bridge('resetDim')) Greg.resetDim(); }, 30000);
     window.addEventListener('online', function () { fetchHome(); fetchHouse(); fetchWeather(); fetchPhotos(); });
   }
