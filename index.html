@@ -1428,7 +1428,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     var c = house.climate, t = tvIn(chosen);
     if (chosen === 'hall') return '<h2>Temperature</h2>' + (!c ? '<div class="grow">The thermostat is not answering.</div>' : c.mode === 'off' ? '<div class="grow">The thermostat is off. Turn it on at the thermostat.</div>' : '<div class="grow"><div style="font-size:' + (c.target === null ? 44 : 112) + 'px;font-weight:600;line-height:1.05;letter-spacing:-.045em">' + setTo(c) + '</div><div style="font-size:24px;color:var(--tx2)">' + { heat: 'Set to heat', cool: 'Set to cool', heat_cool: 'Heat and cooling' }[c.mode] + (c.inside === null ? '' : '. It is ' + Math.round(c.inside) + '° now') + '</div></div><div class="inside" style="width:auto;padding:14px;background:var(--dadbg)">' + step(1) + step(-1) + '</div>');
     if (!t) return '';
-    var r = run(t), more = can(t, 'launch_app') ? '<button class="card" data-x="puton:' + t.id + '">' + ic('tv', 34) + 'Put something on</button>' : '';
+    var r = run(t), more = can(t, 'launch_app') && t.apps.length ? '<button class="card" data-x="puton:' + t.id + '">' + ic('tv', 34) + 'Put something on</button>' : '';
     return '<h2 class="clip">' + esc(t.area === 'living_room' ? 'Living room TV' : place(t).replace("'s room", "'s TV")) + '</h2>'
       + (t.state === 'away' ? '<div class="grow">' + (fresh() ? 'It is not answering. It may be unplugged.' : asked ? 'Greg cannot reach the TVs or the thermostat right now. They will come back by themselves.' : 'Checking.') + '</div>'
         : !on(t) && can(t, 'power_on') ? '<button class="card go big" data-x="tv:' + t.id + '|power_on">' + draw('power', 48) + 'Turn on</button>' + more + '<div class="grow"></div>'
