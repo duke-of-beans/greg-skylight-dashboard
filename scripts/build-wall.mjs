@@ -10,7 +10,7 @@ const put = (html, mark, text) => {
   return html.replace(mark, () => text);
 };
 let html = put(read('wall.html'), '/*CSS*/', css);
-for (const [mark, file] of [['/*OLD*/', 'old.js'], ['/*LOGIC*/', 'logic.js'], ['/*WALL*/', 'wall.js'], ['/*MORE*/', 'more.js'], ['/*HOUSE*/', 'house.js'], ['/*DISPLAY*/', 'display.js']]) {
+for (const [mark, file] of [['/*OLD*/', 'old.js'], ['/*LOGIC*/', 'logic.js'], ['/*WALL*/', 'wall.js'], ['/*MORE*/', 'more.js'], ['/*HOUSE*/', 'house.js'], ['/*SHOP*/', 'shop.js'], ['/*DISPLAY*/', 'display.js']]) {
   const js = read(file);
   if (/<\/script/i.test(js)) throw new Error(`${file} contains a closing script tag`);
   html = put(html, mark, `\n${js}`);

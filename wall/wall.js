@@ -36,6 +36,9 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   var P = {
     cookie: '<circle cx="12" cy="12" r="8.500"/><path d="M9 9.500h.01M14.500 9h.01M10 14.500h.01M15 14h.01"/>', bowl: '<path d="M3 11h18a9 9 0 0 1-18 0ZM8 21h8M12 7c0-2 2-2 2-4"/>', drop: '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11Z"/>', loaf: '<path d="M5 19V11a4 4 0 0 1 2-7h10a4 4 0 0 1 2 7v8ZM9 9v3M13 9v3"/>', jar: '<path d="M7 7h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM7 3h10v4H7ZM5 13h14"/>',
     house: '<path d="M4 11 12 4l8 7v9H4ZM10 20v-6h4v6"/>',
+    shop: '<path d="M4 10v10h16V10M3 10l2-6h14l2 6ZM10 20v-6h4v6"/>', printer: '<path d="M7 9V4h10v5M7 17H4v-8h16v8h-3M7 14h10v6H7Z"/>', camera: '<path d="M4 8h4l2-3h4l2 3h4v11H4Z"/><circle cx="12" cy="13" r="3.500"/>', alert: '<path d="M12 4 2.500 20h19ZM12 10v5M12 17.500v.1"/>',
+    milk: '<path d="M8 3h8v4l2 4v10H6V11l2-4ZM8 7h8M6 14h12"/>', meat: '<path d="M14 4a6 6 0 0 1 4 10l-5 2-4 4a2 2 0 1 1-3-1 2 2 0 1 1-1-3l4-4 1-4a6 6 0 0 1 4-4Z"/>', egg: '<path d="M12 3c4 0 6.500 6 6.500 10.500a6.500 6.500 0 0 1-13 0C5.500 9 8 3 12 3Z"/>', snow: '<path d="M12 3v18M4 7.500l16 9M20 7.500l-16 9"/>',
+    pill: '<path d="M9 4h6v4H9ZM7 8h10v12H7ZM10 14h4M12 12v4"/>', bed: '<path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3H9v6"/><circle cx="6.500" cy="12" r="1.500"/>', cup: '<path d="M5 8h11v7a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4ZM16 10h2a2.500 2.500 0 0 1 0 5h-2M9 5V3M12 5V3"/>', roll: '<ellipse cx="12" cy="8" rx="7" ry="3.500"/><path d="M5 8v9c0 2 3 3.500 7 3.500s7-1.500 7-3.500V8"/>',
     cake: '<path d="M4 20v-7h16v7M3 20h18M4 16c2 1.500 3.500 1.500 5.300 0s3.500-1.500 5.400 0 3.300 1.500 5.300 0M8 13v-3M12 13v-3M16 13v-3M8 6.500v.5M12 6.500v.5M16 6.500v.5"/>',
     back: '<path d="m14 6-6 6 6 6"/>', basket: '<path d="M4 10h16l-1.600 9H5.600ZM8 10l3-6M16 10l-3-6"/>', star: '<path d="m12 3 2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8Z"/>',
     cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>', tv: '<rect x="3" y="5" width="18" height="13" rx="2"/><path d="m10 9 4.500 2.500L10 14ZM8 21h8"/>', greg: '<path d="M4 5h16v11H10l-5 4v-4H4Z"/>',
@@ -366,8 +369,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   var PAGES = {
     household: function (now) {
       var dinner = lists.dinner.filter(function (d) { return Wall.dayKey(new Date(d.created_at)) === Wall.dayKey(now); }).pop();
-      var cart = lists.shopping.filter(function (i) { return i.checked; }).length, did = lists.house.filter(function (i) { return i.checked; }).length;
-      return '<section style="position:absolute;left:44px;top:104px;width:640px"><div style="display:flex;align-items:center;justify-content:space-between"><h2>Shopping</h2><button class="soft" data-go="map">' + ic('house', 24) + 'The house</button></div><div class="scroll" style="height:432px;margin-top:4px">' + (items('shopping', 'In cart') || '<div class="empty">Nothing on the list.</div>') + '</div><div style="display:flex;gap:14px;margin-top:18px"><button class="pill" style="flex:1" data-do="add:shopping">' + ic('plus') + 'Add something</button>' + (cart ? '<button class="pill" data-do="clear:shopping">' + ic('check') + 'Bought ' + (cart === 1 ? 'it' : 'all ' + cart) + '</button>' : '') + '</div></section>'
+      var did = lists.house.filter(function (i) { return i.checked; }).length;
+      return '<section style="position:absolute;left:44px;top:104px;width:640px"><div style="display:flex;align-items:center;justify-content:space-between"><h2>Shopping</h2><button class="soft" data-go="map">' + ic('house', 24) + 'The house</button></div>' + (HOME.shopping ? HOME.shopping() : '') + '</section>'
         + '<section style="position:absolute;left:740px;top:116px;width:496px"><div style="display:flex;align-items:center;justify-content:space-between"><h2>Dinner tonight</h2><button class="soft" data-go="cookbook">' + ic('book', 24) + 'Cookbook</button></div><button class="panel" data-do="add:dinner" style="display:flex;align-items:center;gap:22px;width:100%;margin-top:12px">' + ic('pot', 54, 'color:var(--dadtx)') + '<span class="clip2" style="font-size:' + (dinner ? 34 : 28) + 'px;font-weight:600;line-height:1.15">' + (dinner ? esc(dinner.text) : 'Tap to say what it is') + '</span></button>'
         + '<h2 style="margin-top:22px">Around the house</h2><div class="scroll" style="height:236px;margin-top:4px">' + (items('house', 'Done') || '<div class="empty">All done.</div>') + '</div><div style="display:flex;gap:14px;margin-top:18px"><button class="pill" style="flex:1" data-do="add:house">' + ic('plus') + 'Add a job</button>' + (did ? '<button class="pill" data-do="clear:house">Clear done</button>' : '') + '</div></section>';
     },
@@ -438,11 +441,11 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   function redrawSheet() { if (sheetFn) put($('sheetin'), sheetFn()); }
   function closeSheet() { sheetFn = null; $('sheet').classList.remove('on'); if (document.activeElement) document.activeElement.blur(); }
   function sheetHead(t) { return '<div style="display:flex;align-items:center;margin-bottom:18px"><h1 style="font-size:34px;font-weight:600">' + t + '</h1><button class="soft" data-do="close" style="margin-left:auto">' + ic('x', 22) + 'Close</button></div>'; }
-  var USUAL = { shopping: ['Milk', 'Bread', 'Eggs', 'Coffee', 'Bananas', 'Butter', 'Cheese', 'Chicken', 'Juice', 'Cereal', 'Paper towels', 'Toilet paper', 'Dish soap'], house: ['Bins out to the curb', 'Water the plants', 'Run the dishwasher', 'Laundry', 'Sweep the kitchen'], dinner: ['Spaghetti', 'Chicken', 'Tacos', 'Burgers', 'Soup and sandwiches', 'Pizza', 'Leftovers', 'Eating out'] };
+  var USUAL = { house: ['Bins out to the curb', 'Water the plants', 'Run the dishwasher', 'Laundry', 'Sweep the kitchen'], dinner: ['Spaghetti', 'Chicken', 'Tacos', 'Burgers', 'Soup and sandwiches', 'Pizza', 'Leftovers', 'Eating out'] };
   function addSheet(name) {
     sheet(function () {
       var have = lists[name].map(function (i) { return i.text.toLowerCase(); });
-      return sheetHead({ shopping: 'Add to the shopping list', house: 'Add a job', dinner: 'Dinner tonight' }[name]) + '<form data-form="' + name + '" style="display:flex;gap:14px"><input class="field" autocomplete="off" maxlength="80" aria-label="What to add" placeholder="' + { shopping: 'What do you need?', house: 'What needs doing?', dinner: 'What is for dinner?' }[name] + '"><button class="pill go" type="submit">Add</button></form><div class="chips" style="margin-top:20px">' + USUAL[name].filter(function (u) { return have.indexOf(u.toLowerCase()) < 0; }).map(function (u) { return '<button class="soft" data-quick="' + name + ':' + esc(u) + '">' + esc(u) + '</button>'; }).join('') + '</div>';
+      return sheetHead({ house: 'Add a job', dinner: 'Dinner tonight' }[name]) + '<form data-form="' + name + '" style="display:flex;gap:14px"><input class="field" autocomplete="off" maxlength="80" aria-label="What to add" placeholder="' + { house: 'What needs doing?', dinner: 'What is for dinner?' }[name] + '"><button class="pill go" type="submit">Add</button></form><div class="chips" style="margin-top:20px">' + USUAL[name].filter(function (u) { return have.indexOf(u.toLowerCase()) < 0; }).map(function (u) { return '<button class="soft" data-quick="' + name + ':' + esc(u) + '">' + esc(u) + '</button>'; }).join('') + '</div>';
     });
   }
   var draft = null;
@@ -525,7 +528,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   // must not, or the photos never get their turn.
   function stir() {
     touched = Date.now();
-    clearTimeout(idle); idle = setTimeout(function () { closeSheet(); calendarOpen = false; go('home', true); }, /household|cookbook|dish|askgreg|music|entertainment|hub|map/.test(view) ? 300000 : 150000);
+    clearTimeout(idle); idle = setTimeout(function () { closeSheet(); calendarOpen = false; go('home', true); }, /household|shopping|adding|cookbook|dish|askgreg|music|entertainment|hub|map/.test(view) ? 300000 : 150000);
     if (bridge('resetDim')) Greg.resetDim();
   }
   var toastT = null, undo = null;
@@ -544,7 +547,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     calendar: function () { calendarOpen = true; draw(); }, closecal: function () { calendarOpen = false; draw(); }, close: closeSheet, month: function () { monthOpen = !monthOpen; draw(); },
     add: addSheet, event: function () { eventSheet(); }, eventon: eventSheet, pick: pickSheet, auto: function () { change('auto', !set.auto); }, gregon: function () { change('greg', !set.greg); },
     undo: function () { $('toast').classList.remove('on'); if (undo) undo(); undo = null; },
-    clear: function (name) { var ids = lists[name].filter(function (i) { return i.checked; }).map(function (i) { return i.id; }); if (!ids.length) return; lists[name] = lists[name].filter(function (i) { return !i.checked; }); draw(); change1(name, ids, { bought: true }); toast(name === 'shopping' ? 'Taken off the list' : 'Cleared', function () { change1(name, ids, { bought: false }); }); },
+    clear: function (name) { var ids = lists[name].filter(function (i) { return i.checked; }).map(function (i) { return i.id; }); if (!ids.length) return; lists[name] = lists[name].filter(function (i) { return !i.checked; }); draw(); change1(name, ids, { bought: true }); toast('Cleared', function () { change1(name, ids, { bought: false }); }); },
     note: function () { sheet(function () { return sheetHead('Leave a note') + '<form data-form="note" style="display:flex;gap:14px"><input class="field" autocomplete="off" maxlength="160" aria-label="The note" placeholder="Bring your insurance card"><button class="pill go" type="submit">Leave it</button></form>'; }); },
     saveevent: function () { draft.title = $('evtitle').value; changeHome({ add_event: { title: draft.title, who: draft.who, date: draft.date, end_date: draft.end || null, time: draft.h == null ? null : Wall.two(draft.h) + ':' + Wall.two(draft.m) } }).then(function (r) { closeSheet(); toast(/^wall-g:/.test(r.made.id) ? 'It is on the wall and in Google Calendar' : 'It is on the wall', function () { DO.dropevent(r.made.id); }); }, function (e) { toast(why(e)); }); },
     dropevent: function (id) { changeHome({ remove_event: id }).then(function () { closeSheet(); toast('Removed'); }, function () { toast('That did not save.'); }); },
@@ -617,9 +620,10 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   window.gregOpenView = function (d) {
     if (d.view === 'timer') { window.WALL.timerSaid(d.content || {}); return; }
     if (d.view === 'recipe') { wokenUntil = Date.now() + 600000; stir(); window.WALL.openRecipe(d.content || {}); return; }
+    if (d.view === 'grocery' && window.WALL.showList) { wokenUntil = Date.now() + 120000; window.WALL.showList(d.content || {}); return; }
     var v = { grocery: 'household', calendar: 'plan', media: 'entertainment', spotify: 'entertainment', suggestion: 'home', weather: 'home', commute: 'home' }[d.view] || 'home';
     go(v); wokenUntil = Date.now() + 120000;
-    if (d.view === 'calendar') fetchHome(); if (d.view === 'grocery') fetchHouse();
+    if (d.view === 'calendar') fetchHome();
   };
   if (window.__still) window.__nextPic = turnTo;
   window.wallTest = { wake: wake, idle: function (min) { touched = Date.now() - min * 60000; draw(); }, photos: function (list) { shots = list; shot = -1; trail = []; where = -1; draw(); }, showing: function () { return trail[where]; }, next: turnTo, set: function (o) { if (o.home) home = o.home; if (o.lists) lists = o.lists; if (o.kid) kid = o.kid; if (o.wx) wx = o.wx; if (o.settings) Object.assign(set, o.settings); if (o.recipes) recipes = o.recipes; if (o.shows) shows = o.shows; draw(); }, go: go };
