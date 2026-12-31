@@ -99,7 +99,6 @@ var Wall = (function () {
     var rise = (sun && sun.rise) || '06:45', set = (sun && sun.set) || '17:30';
     return inWindow(now, rise, set) ? settings.day : settings.night;
   }
-  function routineNow(now) { var h = now.getHours(); return h < 12 ? 'morning' : h < 18 ? 'after_school' : 'bedtime'; }
 
   // Was this taken around today's date, in an earlier year? Returns how many years ago.
   function yearsAgo(taken, now) {
@@ -148,6 +147,6 @@ var Wall = (function () {
 
   return { shareBirthdays: shareBirthdays, yearsAgo: yearsAgo, albumOrder: albumOrder, photoId: photoId, countdowns: countdowns, stepMinutes: stepMinutes, DAYS: DAYS, MONTHS: MONTHS, dayKey: dayKey, addDays: addDays, when: when, clock: clock, clockAp: clockAp, dayPhrase: dayPhrase,
     monthDay: monthDay, allDayWords: allDayWords, onDay: onDay, eventsOn: eventsOn, isAhead: isAhead, nextEvent: nextEvent, until: until, reminders: reminders, homeMode: homeMode,
-    following: following, label: label, inWindow: inWindow, look: look, routineNow: routineNow, two: two };
+    following: following, label: label, inWindow: inWindow, look: look, two: two };
 })();
 if (typeof module !== 'undefined') module.exports = Wall;
