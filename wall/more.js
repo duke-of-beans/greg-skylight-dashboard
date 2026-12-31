@@ -16,8 +16,9 @@
   var dayShown = null;
   W.OPEN.day = function () { dayShown = null; W.draw(); };
   X.day = function (d) { dayShown = +d; W.draw(); };
+  W.dayShown = function (now) { return dayShown == null ? (now.getHours() >= 17 ? 1 : 0) : dayShown; };
   PAGES.day = function (now) {
-    var d = dayShown == null ? (now.getHours() >= 17 ? 1 : 0) : dayShown, s = W.skyLine(d), notes = W.home().notes || [], counts = Wall.countdowns(W.events(), now, 45).slice(0, 3);
+    var d = W.dayShown(now), s = W.skyLine(d), notes = W.home().notes || [], counts = Wall.countdowns(W.events(), now, 45).slice(0, 3);
     var dinner = d ? null : W.lists().dinner.filter(function (x) { return Wall.dayKey(new Date(x.created_at)) === Wall.dayKey(now); }).pop();
     TITLES.day = d ? 'Tomorrow' : now.getHours() < 11 ? 'This morning' : 'Today'; $('title').textContent = TITLES.day;
     return '<section style="position:absolute;left:44px;top:112px;width:400px"><div style="display:flex;gap:10px"><button class="soft' + (d ? '' : ' on') + '" data-x="day:0">Today</button><button class="soft' + (d ? ' on' : '') + '" data-x="day:1">Tomorrow</button></div>'
@@ -80,6 +81,7 @@
   X.idea = function (i) { openDish(ideas[+i]); };
   X.recipe = function (id) { openDish(W.recipes().filter(function (r) { return r.id === id; })[0]); };
   function openDish(r) { if (!r) return; dish = r; need = {}; TITLES.dish = esc(r.name); W.closeSheet(); if (document.activeElement) document.activeElement.blur(); W.go('dish'); }
+  W.dish = function (r) { if (r) openDish(r); return dish; }; W.finding = function () { return find.text; };
   function isPart(s) { return /:$/.test(s) && s.length < 60; }
   PAGES.dish = function () {
     if (!dish) return '';

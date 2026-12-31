@@ -40,6 +40,9 @@
   W.HOME.shopping = function () { return '<div class="scroll stores" style="height:432px;margin-top:10px">' + inOrder().map(function (s) { return card(s, { tight: data.stores.length > 3 }); }).join('') + '</div><button class="pill" style="width:100%;margin-top:12px" data-go="adding">' + ic('plus') + 'Add something</button>'; };
   X.store = function (n) { store = data.stores[+n] || ANY; openId = null; kind = 0; kept = 0; trouble = ''; if (back && back.store !== store) back = null; W.go('shopping'); };
 
+  W.store = function (s) { if (s && s !== store) { store = data.stores.indexOf(s) < 0 ? ANY : s; openId = null; kind = 0; kept = 0; trouble = ''; back = null; } return store; };
+  W.stores = function () { return inOrder().map(function (s) { return { name: s, at: data.stores.indexOf(s), left: here(s).length }; }); };
+
   // What Greg opens after "add bacon to the list": the store it went to, with it on show.
   W.showList = function (c) { var i = (c.items || [])[0]; if (i) { store = i.store || ANY; openId = i.id; kind = 0; } if (c.list_id && !/^a4f1107c/.test(c.list_id)) return; W.go('shopping'); };
 

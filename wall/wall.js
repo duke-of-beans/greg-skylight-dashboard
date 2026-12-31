@@ -32,11 +32,11 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   function ask(path, ms, body) { return get(set.sentinel + '/v1/wall/' + path, ms || 15000, body ? { method: 'POST', body: JSON.stringify(body) } : null); }
   function act(op, body, ms) { return ask('do', ms, Object.assign({ op: op }, body || {})).then(function (r) { return r.made; }); }
   // Sentinel's own words are written for people; anything else becomes one plain line.
-  function why(e) { return /fetch|abort|HTTP|network/i.test(e.message) ? 'That did not save. The wall cannot reach its computer.' : e.message; }
+  function why(e, unheard) { return /fetch|abort|HTTP|network/i.test(e.message) ? unheard || 'That did not save. The wall cannot reach its computer.' : e.message; }
   var P = {
     cookie: '<circle cx="12" cy="12" r="8.500"/><path d="M9 9.500h.01M14.500 9h.01M10 14.500h.01M15 14h.01"/>', bowl: '<path d="M3 11h18a9 9 0 0 1-18 0ZM8 21h8M12 7c0-2 2-2 2-4"/>', drop: '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11Z"/>', loaf: '<path d="M5 19V11a4 4 0 0 1 2-7h10a4 4 0 0 1 2 7v8ZM9 9v3M13 9v3"/>', jar: '<path d="M7 7h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM7 3h10v4H7ZM5 13h14"/>',
     house: '<path d="M4 11 12 4l8 7v9H4ZM10 20v-6h4v6"/>',
-    shop: '<path d="M4 10v10h16V10M3 10l2-6h14l2 6ZM10 20v-6h4v6"/>', printer: '<path d="M7 9V4h10v5M7 17H4v-8h16v8h-3M7 14h10v6H7Z"/>', camera: '<path d="M4 8h4l2-3h4l2 3h4v11H4Z"/><circle cx="12" cy="13" r="3.500"/>', alert: '<path d="M12 4 2.500 20h19ZM12 10v5M12 17.500v.1"/>',
+    send: '<path d="M4 12 20 4l-5 16-3.500-6.500ZM11.500 13.500 20 4"/>', shop: '<path d="M4 10v10h16V10M3 10l2-6h14l2 6ZM10 20v-6h4v6"/>', printer: '<path d="M7 9V4h10v5M7 17H4v-8h16v8h-3M7 14h10v6H7Z"/>', camera: '<path d="M4 8h4l2-3h4l2 3h4v11H4Z"/><circle cx="12" cy="13" r="3.500"/>', alert: '<path d="M12 4 2.500 20h19ZM12 10v5M12 17.500v.1"/>',
     milk: '<path d="M8 3h8v4l2 4v10H6V11l2-4ZM8 7h8M6 14h12"/>', meat: '<path d="M14 4a6 6 0 0 1 4 10l-5 2-4 4a2 2 0 1 1-3-1 2 2 0 1 1-1-3l4-4 1-4a6 6 0 0 1 4-4Z"/>', egg: '<path d="M12 3c4 0 6.500 6 6.500 10.500a6.500 6.500 0 0 1-13 0C5.500 9 8 3 12 3Z"/>', snow: '<path d="M12 3v18M4 7.500l16 9M20 7.500l-16 9"/>',
     pill: '<path d="M9 4h6v4H9ZM7 8h10v12H7ZM10 14h4M12 12v4"/>', bed: '<path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3H9v6"/><circle cx="6.500" cy="12" r="1.500"/>', cup: '<path d="M5 8h11v7a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4ZM16 10h2a2.500 2.500 0 0 1 0 5h-2M9 5V3M12 5V3"/>', roll: '<ellipse cx="12" cy="8" rx="7" ry="3.500"/><path d="M5 8v9c0 2 3 3.500 7 3.500s7-1.500 7-3.500V8"/>',
     cake: '<path d="M4 20v-7h16v7M3 20h18M4 16c2 1.500 3.500 1.500 5.300 0s3.500-1.500 5.400 0 3.300 1.500 5.300 0M8 13v-3M12 13v-3M16 13v-3M8 6.500v.5M12 6.500v.5M16 6.500v.5"/>',
@@ -345,9 +345,9 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   // ── Drawing: pages ────────────────────────────────────────
   var TITLES = { day: 'The day', household: 'Household', kids: 'Kids', plan: 'Plan &amp; Remember', entertainment: 'Entertainment', settings: 'Settings' };
   function drawPage(now) {
-    put($('title'), TITLES[view]);
+    put($('title'), TITLES[view]); put($('tools'), HOME.tools ? HOME.tools(view) : ''); $('title').className = view === 'dish' && TITLES.dish.length > 22 ? 'long' : '';
     var n = Wall.nextEvent(events(), now);
-    put($('barnow'), (n ? dot(n.who) + '<b class="clip" style="font-weight:600;max-width:330px">' + esc(n.title) + '</b><span class="' + n.who + 'c" style="white-space:nowrap">' + Wall.until(n, now) + '</span>' : '') + '<b style="margin-left:20px;font-size:32px;font-weight:600">' + Wall.clock(now) + '</b>');
+    put($('barnow'), (n && !$('title').className && view !== 'plan' ? dot(n.who) + '<b class="clip" style="font-weight:600;max-width:330px">' + esc(n.title) + '</b><span class="' + n.who + 'c" style="white-space:nowrap">' + Wall.until(n, now) + '</span>' : '') + '<b style="margin-left:20px;font-size:32px;font-weight:600">' + Wall.clock(now) + '</b>');
     put($('body'), PAGES[view](now));
   }
   function items(name, side) {
@@ -526,13 +526,17 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   var OPEN = {}; // what a page fetches when it is opened (more.js adds its own)
   // Only a person counts as a touch. The wall putting itself back to its home page
   // must not, or the photos never get their turn.
-  function stir() {
-    touched = Date.now();
-    clearTimeout(idle); idle = setTimeout(function () { closeSheet(); calendarOpen = false; go('home', true); }, /household|shopping|adding|cookbook|dish|askgreg|music|entertainment|hub|map/.test(view) ? 300000 : 150000);
+  var staying = 0;
+  function stir(min) {
+    touched = Date.now(); staying = min ? touched : 0;
+    clearTimeout(idle); idle = setTimeout(function () { closeSheet(); calendarOpen = false; go('home', true); }, min ? min * 60000 : /household|shopping|adding|cookbook|dish|askgreg|music|entertainment|hub|map/.test(view) ? 300000 : 150000);
     if (bridge('resetDim')) Greg.resetDim();
   }
+  // What another screen sent stays up until it is touched. A bedroom that has gone dark for the night stays dark.
+  function stay(min) { stir(min); if (!ROOM || !Wall.inWindow(T(), set.offFrom, set.offTo)) wokenUntil = Date.now() + min * 60000; draw(); }
+  function busy() { return !!sheetFn || $('gregDisplay').classList.contains('open') || view !== 'home' && !staying || !staying && Date.now() - touched < 20000; }
   var toastT = null, undo = null;
-  function toast(text, fn) { undo = fn || null; $('toast').innerHTML = '<span>' + esc(text) + '</span>' + (fn ? '<button data-do="undo">Undo</button>' : ''); $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { $('toast').classList.remove('on'); }, 6000); }
+  function toast(text, fn, label) { undo = fn || null; $('toast').innerHTML = '<span>' + esc(text) + '</span>' + (fn ? '<button data-do="undo">' + (label || 'Undo') + '</button>' : ''); $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { $('toast').classList.remove('on'); }, 6000); }
   function change(k, v) { set[k] = v; save('settings', set); draw(); if (k === 'names') changeHome({ settings: { names: v } }).catch(function () {}); }
   function openApp(pkg) {
     pkg = onThis(pkg);
@@ -630,7 +634,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   // What more.js builds on.
   window.WALL = { fetchRecipes: fetchRecipes, HOME: HOME, $: $, all: all, esc: esc, put: put, ic: ic, dot: dot, load: load, save: save, get: get, ask: ask, act: act, why: why, T: T, set: set, WHO: WHO, PAGES: PAGES, TITLES: TITLES, DO: DO, X: X, FORM: FORM, OPEN: OPEN, PLAY: PLAY, BEASTS: BEASTS, beast: beast,
     sheet: sheet, sheetHead: sheetHead, redrawSheet: redrawSheet, closeSheet: closeSheet, toast: toast, draw: draw, go: go, addTo: addTo, tone: tone, say: say, bridge: bridge, openApp: openApp, changeHome: changeHome, fetchHouse: fetchHouse,
-    skyLine: skyLine, dayRows: dayRows, events: events, home: function () { return home; }, kid: function () { return kid; }, recipes: function () { return recipes; }, shows: function () { return shows; }, lists: function () { return lists; }, view: function () { return view; } };
+    stay: stay, busy: busy, month: function (on) { if (on !== undefined) { monthOpen = on; draw(); } return monthOpen; }, skyLine: skyLine, dayRows: dayRows, events: events, home: function () { return home; }, kid: function () { return kid; }, recipes: function () { return recipes; }, shows: function () { return shows; }, lists: function () { return lists; }, view: function () { return view; } };
 
   put($('gear'), ic('gear', 34)); put($('back'), ic('back') + 'Home');
   if (window.__still) draw(); else setTimeout(draw, 0); // more.js is in by then
