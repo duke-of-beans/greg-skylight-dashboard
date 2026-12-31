@@ -44,11 +44,6 @@
       parts: [{ head: 'The day', rows: list.length ? list.map(happens) : ['Nothing scheduled'] }].concat(food ? [{ head: 'Dinner', rows: [food.text] }] : [], notes.length ? [{ head: 'Notes', rows: notes }] : []) };
   }
   function jobs() { return W.lists().house.filter(function (i) { return !i.checked; }).map(function (i) { return i.text; }); }
-  function kids() {
-    var kid = W.kid(), names = { morning: 'Morning', after_school: 'After school', bedtime: 'Bedtime' };
-    return { title: 'Dwight\'s list', parts: Object.keys(names).map(function (t) { return { head: names[t], style: 'check', rows: kid.routines.filter(function (r) { return r.routine_type === t; }).map(function (r) { return r.title; }) }; })
-      .concat([{ head: 'Extra jobs', style: 'check', rows: kid.extras.map(function (j) { return j.title + (j.points ? ', ' + j.points + (j.points === 1 ? ' point' : ' points') : ''); }) }]) };
-  }
 
   // print: the sheet, or 'pick' when a page holds several. keep: what another screen needs to open the same thing.
   // Shopping prints from its own button, a sheet per store.
@@ -59,7 +54,7 @@
     household: { print: 'pick', name: function () { return 'Household'; } },
     day: { print: oneDay, name: function (now) { return dateOf(Wall.addDays(now, W.dayShown(now))); }, keep: function (now) { return { day: W.dayShown(now) }; }, open: function (s) { X.day(s.day); W.go('day'); } },
     plan: { print: function (now) { return W.month() ? month(now) : week(now); }, name: function () { return W.month() ? 'The month' : 'The week'; }, keep: function () { return { month: W.month() }; }, open: function (s) { W.go('plan'); W.month(!!s.month); } },
-    kids: { print: kids, name: function () { return 'Kids'; } },
+    kids: { name: function () { return 'Kids'; } },
     hub: { name: function () { return 'House'; } }, map: { name: function () { return 'House'; } },
     entertainment: { name: function () { return 'Watch'; } }
   };

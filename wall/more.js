@@ -1,4 +1,4 @@
-// The wall's other rooms: the day, the cookbook, music, the TV, points, Ask Greg,
+// The wall's other rooms: the day, the cookbook, music, the TV, Ask Greg,
 // and Lilly's songs and stories. Each registers itself with wall.js through WALL.
 (function () {
   var W = window.WALL, $ = W.$, ic = W.ic, esc = W.esc, X = W.X, DO = W.DO, PAGES = W.PAGES, TITLES = W.TITLES;
@@ -164,13 +164,6 @@
   // ── Shows for the kids, on the one TV they can be opened on by name ──
   X.tvopen = function (a) { var p = a.split('='); W.closeSheet(); W.act('tv_open', { app: p[0], content: p[1] || '' }, 14000).then(function () { W.toast('Putting it on ' + W.WHO.david + '\'s TV'); }, function (e) { W.toast(W.why(e)); }); };
   DO.shows = function () { W.sheet(function () { return W.sheetHead('Pick a show') + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px">' + W.shows().map(function (s) { return '<button class="card" data-x="tvopen:' + s.roku_app_id + '=' + (s.content_id || '') + '" style="height:120px;font-size:27px;font-weight:600">' + esc(s.name) + '<span style="font-size:20px;color:var(--tx2);font-weight:400">' + esc(s.app_name) + '</span></button>'; }).join('') + '</div>'; }); };
-
-  // ── Dwight's points ───────────────────────────────────────
-  DO.extras = function () { W.sheet(function () {
-    var k = W.kid(), bank = k.bank || 0, today = k.day === Wall.dayKey(W.T());
-    return W.sheetHead(bank + (bank === 1 ? ' point' : ' points') + ' to spend') + '<div style="display:flex;gap:30px"><div style="flex:1"><h2>Earn</h2>' + k.extras.map(function (x) { var d = today && k.earned.indexOf(x.id) > -1; return '<button class="row' + (d ? ' off' : '') + '" data-extra="' + x.id + '"><span class="box">' + (d ? ic('check', 26) : '') + '</span><span class="nm">' + esc(x.title) + '</span><span class="side kidsc" style="font-size:23px;font-weight:600">+' + (x.points || 1) + '</span></button>'; }).join('') + '</div><div style="flex:1"><h2>Spend</h2>' + (k.rewards || []).map(function (r) { var ok = bank >= r.cost; return '<button class="row" data-x="spend:' + r.id + '" style="' + (ok ? '' : 'opacity:.6') + '">' + ic('star', 28, 'color:' + (ok ? 'var(--dadtx)' : 'var(--tx3)')) + '<span>' + esc(r.title) + '</span><span class="side" style="font-size:23px;font-weight:600">' + (ok ? r.cost : r.cost - bank + ' more') + '</span></button>'; }).join('') + '</div></div>';
-  }); };
-  X.spend = function (id) { W.act('reward', { id: id }).then(function (r) { [523, 659, 784, 1046].forEach(function (f, i) { W.tone(f, i * 0.1, 0.5); }); W.fetchHouse(); W.toast(r.title + '!', function () { W.act('reward_undo', { key: r.key }).then(W.fetchHouse); }); if (id === 'show') DO.shows(); }, function (e) { W.toast(W.why(e)); }); };
 
   // ── Ask Greg ──────────────────────────────────────────────
   TITLES.askgreg = 'Ask Greg';

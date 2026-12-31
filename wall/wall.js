@@ -55,7 +55,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   // ── State ─────────────────────────────────────────────────
   var set = Object.assign({ look: 'daylight', auto: false, day: 'daylight', night: 'slate', bright: 100, offFrom: '00:00', offTo: '05:30', overnight: 'photos', frameAfter: 3, names: 'srjr', greg: false, sentinel: 'https://192.168.1.207:9443' }, load('settings', {}));
   var home = load('home', { events: [], notes: [], calendars: [] }), wx = load('weather', null);
-  var lists = load('lists', { shopping: [], house: [], dinner: [] }), kid = load('kid', { day: '', routines: [], done: [], extras: [], earned: [] }), recipes = load('recipes', []), shows = load('shows', []);
+  var lists = load('lists', { shopping: [], house: [], dinner: [] }), recipes = load('recipes', []), shows = load('shows', []);
   var touched = Date.now(), view = 'home', calendarOpen = false, monthOpen = false, idle = null, wokenUntil = 0, online = { home: null };
   function events() { return Wall.shareBirthdays(home.events || []); }
   function T() { return window.__now ? new Date(window.__now) : new Date(); }
@@ -82,8 +82,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   }
   function fetchHouse() {
     return ask('house', 20000).then(function (h) {
-      lists = h.lists; kid = h.kid; shows = h.shows;
-      save('lists', lists); save('kid', kid); save('shows', shows); draw(); redrawSheet();
+      lists = h.lists; shows = h.shows;
+      save('lists', lists); save('shows', shows); draw(); redrawSheet();
     }).catch(function () {});
   }
   function fetchRecipes() { return ask('recipes', 20000).then(function (r) { recipes = r; save('recipes', r); draw(); }).catch(function () {}); }
@@ -95,11 +95,6 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     }, function (e) { toast(why(e)); });
   }
   function change1(name, ids, body) { return act('list_set', Object.assign({ list: name, ids: [].concat(ids) }, body)).then(fetchHouse, function (e) { toast(why(e)); fetchHouse(); }); }
-  function toggleKid(op, list, id) {
-    var i = list.indexOf(id); if (i < 0) list.push(id); else list.splice(i, 1);
-    draw(); redrawSheet(); act(op, { id: id, on: i < 0 }).then(fetchHouse, function (e) { toast(why(e)); fetchHouse(); });
-    return i < 0;
-  }
 
   // ── Photos ────────────────────────────────────────────────
   var shots = [], shot = -1; // each { id, url, w, h, taken }
@@ -363,7 +358,6 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   function onThis(pkg) { return ROOM && HERE[pkg] && !(bridge('hasApp') && Greg.hasApp(pkg)) ? HERE[pkg] : pkg; }
   function appIcon(pkg) { pkg = onThis(pkg); if (/^https/.test(pkg)) pkg = 'com.amazon.cloud9'; if (icons[pkg] === undefined) { icons[pkg] = ''; if (bridge('getAppIcon')) try { icons[pkg] = Greg.getAppIcon(pkg) || ''; } catch (e) {} } return icons[pkg] ? '<img alt="" src="data:image/png;base64,' + icons[pkg] + '" style="width:52px;height:52px;border-radius:12px">' : ''; }
   function app(a) { return '<button class="card" data-app="' + a[0] + '" style="flex:1;height:104px;border-width:1px;flex-direction:row;font-size:' + (a[1].length > 10 ? 23 : 26) + 'px;font-weight:600;text-align:left">' + appIcon(a[0]) + a[1] + '</button>'; }
-  function kidIcon(t) { t = t.toLowerCase(); return /dress|pj|shirt/.test(t) ? 'shirt' : /teeth|brush/.test(t) ? 'brush' : /breakfast|eat/.test(t) ? 'bowl' : /backpack|bag/.test(t) ? 'bag' : /homework|book|story|read/.test(t) ? 'book' : /snack/.test(t) ? 'apple' : 'star'; }
 
   var HOME = {}; // what house.js puts on the home page
   var PAGES = {
@@ -375,13 +369,10 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
         + '<h2 style="margin-top:22px">Around the house</h2><div class="scroll" style="height:236px;margin-top:4px">' + (items('house', 'Done') || '<div class="empty">All done.</div>') + '</div><div style="display:flex;gap:14px;margin-top:18px"><button class="pill" style="flex:1" data-do="add:house">' + ic('plus') + 'Add a job</button>' + (did ? '<button class="pill" data-do="clear:house">Clear done</button>' : '') + '</div></section>';
     },
     kids: function (now) {
-      var type = Wall.routineNow(now), steps = kid.routines.filter(function (r) { return r.routine_type === type; }), today = kid.day === Wall.dayKey(now), isDone = function (r) { return today && kid.done.indexOf(r.id) > -1; };
-      var n = steps.filter(isDone).length, all = steps.length && n === steps.length, bank = kid.bank || 0;
       var next = events().filter(function (e) { return e.who === 'kids' && Wall.when(e.start) > now; }).sort(function (a, b) { return Wall.when(a.start) - Wall.when(b.start); })[0];
-      return '<section style="position:absolute;left:44px;right:44px;top:104px"><div style="display:flex;align-items:center;gap:14px"><h2>Dwight, ' + { morning: 'this morning', after_school: 'after school', bedtime: 'bedtime' }[type] + '</h2>' + (steps.length ? '<span class="kidsc" style="font-size:22px">' + (all ? 'All done' : n + ' of ' + steps.length + ' done') + '</span>' : '')
-        + '<span style="margin-left:auto;display:flex;gap:12px">' + (all && type !== 'bedtime' ? '<button class="soft" data-do="shows">' + ic('tv', 24) + 'Pick a show</button>' : '') + '<button class="soft" data-do="extras">' + ic('star', 24) + (bank ? bank + (bank === 1 ? ' point' : ' points') : 'Earn points') + '</button><button class="soft" data-go="askgreg">' + ic('greg', 24) + 'Ask Greg</button></span></div>'
-        + '<div style="display:grid;grid-template-columns:repeat(' + Math.max(3, steps.length) + ',minmax(0,1fr));gap:16px;margin-top:12px">' + (steps.map(function (r) { var d = isDone(r); return '<button class="card' + (d ? ' done' : '') + '" data-step="' + r.id + '" style="height:174px;font-size:26px;gap:8px">' + ic(d ? 'check' : kidIcon(r.title), 56) + esc(r.title) + '<span style="font-size:20px;color:var(' + (d ? '--kidstx' : '--tx3') + ')">' + (d ? 'Done' : 'Tap when done') + '</span></button>'; }).join('') || '<div class="empty">Nothing on the list right now.</div>') + '</div></section>'
-        + '<section style="position:absolute;left:44px;right:44px;top:358px"><h2>Lilly, play</h2><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:10px">' + [['draw', 'pencil', 'Draw', '#C4B5FD'], ['animals', 'paw', 'Animals', '#FBBF77'], ['songs', 'music', 'Songs', '#FDA4AF'], ['stories', 'book', 'Stories', '#F9D66B'], ['music', 'music', 'Piano', '#9CC9FB'], ['shapes', 'shapes', 'Shapes', '#86EFAC'], ['match', 'frame', 'Match', '#7DD3C8'], ['stickers', 'star', 'Stickers', '#E9B8F0']].map(function (t) { return '<button class="toy card" data-play="' + t[0] + '" style="height:110px;background:' + t[3] + ';border:0;flex-direction:row">' + ic(t[1], 42) + t[2] + '</button>'; }).join('') + '</div></section>'
+      return '<section style="position:absolute;left:44px;right:44px;top:104px"><h2>Dwight</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px">'
+        + '<button class="card" data-do="shows" style="height:124px;flex-direction:row;font-size:28px;font-weight:600">' + ic('tv', 44) + 'Pick a show</button><button class="card" data-go="askgreg" style="height:124px;flex-direction:row;font-size:28px;font-weight:600">' + ic('greg', 44) + 'Ask Greg</button></div></section>'
+        + '<section style="position:absolute;left:44px;right:44px;top:304px"><h2>Lilly, play</h2><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:10px">' + [['draw', 'pencil', 'Draw', '#C4B5FD'], ['animals', 'paw', 'Animals', '#FBBF77'], ['songs', 'music', 'Songs', '#FDA4AF'], ['stories', 'book', 'Stories', '#F9D66B'], ['music', 'music', 'Piano', '#9CC9FB'], ['shapes', 'shapes', 'Shapes', '#86EFAC'], ['match', 'frame', 'Match', '#7DD3C8'], ['stickers', 'star', 'Stickers', '#E9B8F0']].map(function (t) { return '<button class="toy card" data-play="' + t[0] + '" style="height:136px;background:' + t[3] + ';border:0;flex-direction:row">' + ic(t[1], 42) + t[2] + '</button>'; }).join('') + '</div></section>'
         + (next ? '<div class="clip" style="position:absolute;left:44px;right:44px;top:660px;display:flex;align-items:center;gap:12px;color:var(--tx2)">' + ic('cal') + esc(next.title) + ', ' + (Wall.dayKey(Wall.when(next.start)) === Wall.dayKey(now) ? 'today' : Wall.DAYS[Wall.when(next.start).getDay()] + ', ' + Wall.monthDay(Wall.when(next.start))) + (next.allDay ? '' : ' at ' + Wall.clockAp(Wall.when(next.start))) + '</div>' : '');
     },
     plan: function (now) {
@@ -564,15 +555,13 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   document.addEventListener('click', function (e) {
     stir();
     if (e.target.id === 'sheet') return closeSheet();
-    var t = e.target.closest('[data-go],[data-do],[data-item],[data-step],[data-extra],[data-day],[data-app],[data-play],[data-look-pick],[data-set],[data-quick],[data-ev],[data-note],[data-beast],[data-shape],[data-x]');
+    var t = e.target.closest('[data-go],[data-do],[data-item],[data-day],[data-app],[data-play],[data-look-pick],[data-set],[data-quick],[data-ev],[data-note],[data-beast],[data-shape],[data-x]');
     if (!t) { var b = view === 'home' && !sheetFn && $('photo').getBoundingClientRect(); if (b && e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom) rest(); return; }
     var d = t.dataset, a;
     if (d.x) { a = d.x.split(':'); X[a[0]](a.slice(1).join(':'), t); }
     else if (d.go) go(d.go);
     else if (d.do) { a = d.do.split(':'); DO[a[0]](a.slice(1).join(':')); }
     else if (d.item) { a = d.item.split(':'); var it = find(a[0], a[1]); if (it) { it.checked = !it.checked; draw(); change1(a[0], it.id, { checked: it.checked }); } }
-    else if (d.step) { if (toggleKid('step', kid.done, d.step)) { tone(660, 0, 0.3); tone(880, 0.12, 0.5); } }
-    else if (d.extra) { if (toggleKid('job', kid.earned, d.extra)) tone(880, 0, 0.5); }
     else if (d.day && t.tagName === 'BUTTON') daySheet(d.day);
     else if (d.app) openApp(d.app);
     else if (d.play) play(d.play);
@@ -630,11 +619,11 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     if (d.view === 'calendar') fetchHome();
   };
   if (window.__still) window.__nextPic = turnTo;
-  window.wallTest = { wake: wake, idle: function (min) { touched = Date.now() - min * 60000; draw(); }, photos: function (list) { shots = list; shot = -1; trail = []; where = -1; draw(); }, showing: function () { return trail[where]; }, next: turnTo, set: function (o) { if (o.home) home = o.home; if (o.lists) lists = o.lists; if (o.kid) kid = o.kid; if (o.wx) wx = o.wx; if (o.settings) Object.assign(set, o.settings); if (o.recipes) recipes = o.recipes; if (o.shows) shows = o.shows; draw(); }, go: go };
+  window.wallTest = { wake: wake, idle: function (min) { touched = Date.now() - min * 60000; draw(); }, photos: function (list) { shots = list; shot = -1; trail = []; where = -1; draw(); }, showing: function () { return trail[where]; }, next: turnTo, set: function (o) { if (o.home) home = o.home; if (o.lists) lists = o.lists; if (o.wx) wx = o.wx; if (o.settings) Object.assign(set, o.settings); if (o.recipes) recipes = o.recipes; if (o.shows) shows = o.shows; draw(); }, go: go };
   // What more.js builds on.
   window.WALL = { fetchRecipes: fetchRecipes, HOME: HOME, $: $, all: all, esc: esc, put: put, ic: ic, dot: dot, load: load, save: save, get: get, ask: ask, act: act, why: why, T: T, set: set, WHO: WHO, PAGES: PAGES, TITLES: TITLES, DO: DO, X: X, FORM: FORM, OPEN: OPEN, PLAY: PLAY, BEASTS: BEASTS, beast: beast,
     sheet: sheet, sheetHead: sheetHead, redrawSheet: redrawSheet, closeSheet: closeSheet, toast: toast, draw: draw, go: go, addTo: addTo, tone: tone, say: say, bridge: bridge, openApp: openApp, changeHome: changeHome, fetchHouse: fetchHouse,
-    stay: stay, busy: busy, month: function (on) { if (on !== undefined) { monthOpen = on; draw(); } return monthOpen; }, skyLine: skyLine, dayRows: dayRows, events: events, home: function () { return home; }, kid: function () { return kid; }, recipes: function () { return recipes; }, shows: function () { return shows; }, lists: function () { return lists; }, view: function () { return view; } };
+    stay: stay, busy: busy, month: function (on) { if (on !== undefined) { monthOpen = on; draw(); } return monthOpen; }, skyLine: skyLine, dayRows: dayRows, events: events, home: function () { return home; }, recipes: function () { return recipes; }, shows: function () { return shows; }, lists: function () { return lists; }, view: function () { return view; } };
 
   put($('gear'), ic('gear', 34)); put($('back'), ic('back') + 'Home');
   if (window.__still) draw(); else setTimeout(draw, 0); // more.js is in by then
