@@ -17,7 +17,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   function load(k, d) { try { var v = JSON.parse(localStorage.getItem('wall.' + k)); return v == null ? d : v; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem('wall.' + k, JSON.stringify(v)); } catch (e) {} }
   // ?room is a second screen in someone's bedroom: the same wall, but black at night, silent,
-  // and it stays asleep when somebody talks to Greg in the kitchen.
+  // and it stays asleep when somebody talks to Greg in the dining room.
   // ?room alone is David's; ?room=dads_room says whose. Everywhere else ROOM is false.
   var ROOM = window.ROOM = /[?&]room\b/.test(location.search) && (/[?&]room=(dads_room)\b/.exec(location.search) || [0, 'davids_room'])[1];
   function bridge(name) { return typeof Greg !== 'undefined' && Greg && typeof Greg[name] === 'function'; }
@@ -403,7 +403,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
       return h;
     },
     entertainment: function () {
-      // The Music page plays in the kitchen, so in the bedroom Music is this tablet's own.
+      // The Music page plays in the dining room, so in the bedroom Music is this tablet's own.
       return '<section style="position:absolute;left:44px;right:44px;top:254px"><h2>Open here<span style="font-size:21px;font-weight:400;color:var(--tx2);margin-left:18px">The round button on the screen brings you back.</span></h2><div style="display:grid;grid-template-columns:repeat(' + (ROOM ? 2 : 4) + ',minmax(0,1fr));gap:14px;margin-top:12px">' + APPS.map(app).join('') + '</div>'
         + '<div style="display:flex;gap:14px;margin-top:20px"><button class="card" ' + (ROOM ? 'data-app="com.amazon.mp3"' : 'data-go="music"') + ' style="flex:1;height:104px;border-width:1px;flex-direction:row;font-size:26px;font-weight:600">' + ic('music', 44, 'color:var(--gregtx)') + 'Music</button>' + LISTEN.map(app).join('') + '</div></section>';
     },

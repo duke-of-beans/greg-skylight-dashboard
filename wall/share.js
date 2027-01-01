@@ -79,14 +79,15 @@
   X.printjobs = function () { W.closeSheet(); paper({ title: 'Around the house', parts: [{ style: 'check', rows: jobs() }] }); };
 
   // ── To another screen ─────────────────────────────────────
-  function place(id) { return id === 'kitchen' ? 'Kitchen' : WHO[id === 'dads_room' ? 'dad' : 'david'] + '\'s room'; }
+  // 'kitchen' is the family wall's id, from before it moved to the dining room (2026-12-31). Sentinel knows it by that name.
+  function place(id) { return id === 'kitchen' ? 'Dining room' : WHO[id === 'dads_room' ? 'dad' : 'david'] + '\'s room'; }
   X.sendto = function () {
     W.sheet(function () {
-      return W.sheetHead('Send this to') + '<div style="display:flex;gap:16px">' + ['kitchen', 'dads_room', 'davids_room'].filter(function (p) { return p !== ME; }).map(function (p) { return '<button class="card" data-x="send:' + p + '" style="flex:1;height:180px;font-size:30px;font-weight:600">' + ic(p === 'kitchen' ? 'pot' : 'bed', 60, 'color:var(--gregtx)') + esc(place(p)) + '</button>'; }).join('') + '</div><p style="margin-top:20px;font-size:24px;color:var(--tx2)">It opens there by itself and stays up for you.</p>';
+      return W.sheetHead('Send this to') + '<div style="display:flex;gap:16px">' + ['kitchen', 'dads_room', 'davids_room'].filter(function (p) { return p !== ME; }).map(function (p) { return '<button class="card" data-x="send:' + p + '" style="flex:1;height:180px;font-size:30px;font-weight:600">' + ic(p === 'kitchen' ? 'house' : 'bed', 60, 'color:var(--gregtx)') + esc(place(p)) + '</button>'; }).join('') + '</div><p style="margin-top:20px;font-size:24px;color:var(--tx2)">It opens there by itself and stays up for you.</p>';
     });
   };
   X.send = function (to) {
-    var view = W.view(), p = PAGE[view], now = W.T(), name = p.name(now), where = to === 'kitchen' ? 'the kitchen' : place(to); W.closeSheet();
+    var view = W.view(), p = PAGE[view], now = W.T(), name = p.name(now), where = to === 'kitchen' ? 'the dining room' : place(to); W.closeSheet();
     W.act('send', { to: to, from: ME, view: view, name: name, state: p.keep ? p.keep(now) : {} }).then(function (r) {
       if (r.there) W.toast(name + ' is on its way to ' + where); else tell('Sent', 'The screen in ' + where + ' is off right now. This opens when it comes back on, within three hours.');
     }, function (e) { tell('That did not send', W.why(e, 'The wall cannot reach its computer. Try again in a minute.')); });
@@ -98,7 +99,7 @@
     var m = mail; if (!m || !PAGE[m.view]) { mail = null; return; }
     mail = null; opened = m.id; W.closeSheet(); if (window.gregDisplay) window.gregDisplay.close();
     if (PAGE[m.view].open) PAGE[m.view].open(m.state); else W.go(m.view);
-    W.stay(120); W.toast(m.from ? 'From ' + (m.from === 'kitchen' ? 'the kitchen' : place(m.from)) : m.name);
+    W.stay(120); W.toast(m.from ? 'From ' + (m.from === 'kitchen' ? 'the dining room' : place(m.from)) : m.name);
   }
   function arrived() {
     if (!mail) return;
