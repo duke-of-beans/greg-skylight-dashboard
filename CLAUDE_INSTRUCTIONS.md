@@ -2,8 +2,9 @@
 
 # Last Updated: 2026-12-27
 
-## The wall (2026-12-27: rebuilt for Dad's kitchen)
+## The wall (2026-12-27: rebuilt for Dad's house)
 
+- **Where it hangs:** the dining room, on the wall shared with the kitchen (David, 2026-12-31; previously the kitchen). `kitchen` stays as its id in `send`, `share.js` and on Sentinel; people only ever see "Dining room".
 - **Source:** `wall/` (`wall.html`, `wall.css`, `logic.js`, `wall.js`, `display.js`). `node scripts/build-wall.mjs` puts them into the single `index.html`. Edit `wall/`, never `index.html`; CI fails when they differ.
 - **Tests:** `node --test wall/logic.test.cjs`, `node scripts/check-page.mjs`.
 - **Install:** `adb -s 192.168.1.219:5555 push index.html /sdcard/dashboard.html`, then start `com.greg.kiosk/.KioskActivity`.

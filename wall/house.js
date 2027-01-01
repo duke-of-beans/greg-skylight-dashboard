@@ -155,8 +155,9 @@
     return '<div class="mapwrap"><div class="map">'
       + room('hall', 'Hall', 243, 249, 344, 339, floor ? '<em>' + floor + '°</em>' : '', ' hall')
       + tvRoom('dads_room', WHO.dad + "'s room", 0, 0, 383, 249, ROOM === 'dads_room') + tvRoom('living_room', 'Living room', 383, 0, 468, 249) + tvRoom('davids_room', WHO.david + "'s room", 0, 249, 243, 339, ROOM === 'davids_room')
-      + plain('Bathroom', 243, 473, 212, 115) + plain('Laundry', 339, 331, 116, 142) + plain('Dining room', 587, 249, 264, 109)
-      + plain('Kitchen', 554, 358, 297, 230, '<span class="here">' + (ROOM ? ic('tv', 26) + 'Wall screen' : ic('house', 26) + 'You are here') + '</span>')
+      + plain('Bathroom', 243, 473, 212, 115) + plain('Laundry', 339, 331, 116, 142) + plain('Kitchen', 554, 358, 297, 230)
+      // The wall hangs on the dining room side of the kitchen wall (David, 2026-12-31). Its id everywhere else is still 'kitchen'.
+      + plain('Dining room', 587, 249, 264, 109, '<span class="here">' + (ROOM ? ic('tv', 26) + 'Wall screen' : ic('house', 26) + 'You are here') + '</span>')
       + door(407, 0, 71) + door(260, 249, 91) + door(243, 274) + door(271, 473, 44) + door(339, 397) + door(455, 407) + door(480, 588, 63)
       + '<span class="dn" style="' + pc(407, 12) + '">Porch</span><span class="dn" style="' + pc(459, 550) + '">Front door</span>'
       + '</div><section class="mapside">' + side() + leaving('height:104px;flex-wrap:wrap;align-content:center;padding:0 10px') + '</section></div>';
@@ -181,7 +182,7 @@
     // Dad's screen is a photo frame with no apps of its own: his TV is what he puts things on.
     if (ROOM === 'dads_room' && !t && tvs.length) { t = tvs.filter(function (x) { return x.area === ROOM; })[0] || tvs[0]; pick = t.id; }
     if (ROOM === 'dads_room' && !t) return '<div class="empty" style="position:absolute;left:44px;top:120px;font-size:28px">The TVs are not answering right now.</div>';
-    return '<div class="wheres">' + (ROOM === 'dads_room' ? '' : tile('here', '<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width:42px;height:42px"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M11 17h2"/></svg>', 'This screen', ROOM ? WHO.david + "'s room" : 'Kitchen')) + tvs.map(function (x) { return tile(x.id, screen(x, 46), place(x), doing(x), on(x)); }).join('') + '</div>' + (t ? remote(t) : here(now));
+    return '<div class="wheres">' + (ROOM === 'dads_room' ? '' : tile('here', '<svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width:42px;height:42px"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M11 17h2"/></svg>', 'This screen', ROOM ? WHO.david + "'s room" : 'Dining room')) + tvs.map(function (x) { return tile(x.id, screen(x, 46), place(x), doing(x), on(x)); }).join('') + '</div>' + (t ? remote(t) : here(now));
   };
   DO.arrows = function (id) {
     W.sheet(function () {

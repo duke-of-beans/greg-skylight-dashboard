@@ -36,7 +36,7 @@ var Wall = (function () {
   }
   // Still worth showing as "next": not started, or started in the last ten minutes.
   function isAhead(e, now) { return !e.allDay && when(e.start) - now > -10 * MIN; }
-  // The next thing: Dad's first when two are close, since this is his kitchen.
+  // The next thing: Dad's first when two are close, since this is his house.
   function nextEvent(events, now) {
     var limit = addDays(now, 2).setHours(0, 0, 0, 0); // today and tomorrow, to the minute
     var ahead = events.filter(function (e) { return isAhead(e, now) && when(e.start) < limit; })
