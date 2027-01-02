@@ -474,6 +474,11 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   // ?room alone is David's; ?room=dads_room says whose. Everywhere else ROOM is false.
   var ROOM = window.ROOM = /[?&]room\b/.test(location.search) && (/[?&]room=(dads_room)\b/.exec(location.search) || [0, 'davids_room'])[1];
   function bridge(name) { return typeof Greg !== 'undefined' && Greg && typeof Greg[name] === 'function'; }
+  // An app is here when the tablet can draw its icon (the kiosk app has no hasApp).
+  var seenApp = {};
+  function installed(pkg) { if (seenApp[pkg] === undefined) { seenApp[pkg] = false; if (bridge('hasApp')) try { seenApp[pkg] = !!Greg.hasApp(pkg); } catch (e) {} if (!seenApp[pkg] && bridge('getAppIcon')) try { seenApp[pkg] = (Greg.getAppIcon(pkg) || '').length > 100; } catch (e) {} } return seenApp[pkg]; }
+  // The bedroom Samsung doubles as Dwight's own tablet (David 2027-01-01): the kiosk hands its Home key to the normal launcher.
+  function twoHomes() { try { return bridge('homeModeNow') && !!Greg.homeModeNow(); } catch (e) { return false; } }
   function get(url, ms, opts) {
     var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms || 12000);
     return fetch(url, Object.assign({ signal: c.signal, cache: 'no-store' }, opts || {})).then(function (r) {
@@ -804,11 +809,12 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   var APPS = [['com.google.android.youtube', 'YouTube'], ['com.netflix.mediaclient', 'Netflix'], ['com.disney.disneyplus', 'Disney+'], ['com.amazon.avod.thirdpartyclient', 'Prime Video'], ['com.cbs.app', 'Paramount+'], ['com.peacocktv.peacockandroid', 'Peacock'], ['com.tubitv', 'Tubi'], ['tv.pluto.android', 'Pluto TV'], ['com.tribtv.ktla2', 'KTLA'], ['com.google.android.apps.youtube.kids', 'YouTube Kids']];
   // Only what runs on each screen (David, 2026-12-28). The Skylight has no Google Play, which Peacock and YouTube Kids need;
   // and Paramount+ stops at an update it cannot get; the bedroom tablet's Appstore no longer connects, so it keeps what it came with.
-  APPS = APPS.filter(function (a) { return ROOM ? /youtube$|avod/.test(a[0]) : !/peacock|youtube\.kids|cbs/.test(a[0]); });
+  // The bedroom wall moved to a Samsung with Google Play (2027-01-01): there it shows whatever is installed.
+  APPS = APPS.filter(function (a) { return ROOM ? (installed(a[0]) || /youtube$|avod/.test(a[0])) : !/peacock|youtube\.kids|cbs/.test(a[0]); });
   var LISTEN = [['com.amazon.kindle', 'Kindle'], ['com.google.android.apps.maps', 'Maps']], icons = {};
   // The bedroom tablet is Amazon's: some apps go by another name there, and some are only a web page.
   var HERE = { 'com.amazon.avod.thirdpartyclient': 'com.amazon.avod', 'com.google.android.youtube': 'https://m.youtube.com', 'com.google.android.apps.maps': 'https://www.google.com/maps' };
-  function onThis(pkg) { return ROOM && HERE[pkg] && !(bridge('hasApp') && Greg.hasApp(pkg)) ? HERE[pkg] : pkg; }
+  function onThis(pkg) { return ROOM && HERE[pkg] && !(bridge('hasApp') && Greg.hasApp(pkg)) && !installed(pkg) ? HERE[pkg] : pkg; }
   function appIcon(pkg) { pkg = onThis(pkg); if (/^https/.test(pkg)) pkg = 'com.amazon.cloud9'; if (icons[pkg] === undefined) { icons[pkg] = ''; if (bridge('getAppIcon')) try { icons[pkg] = Greg.getAppIcon(pkg) || ''; } catch (e) {} } return icons[pkg] ? '<img alt="" src="data:image/png;base64,' + icons[pkg] + '" style="width:52px;height:52px;border-radius:12px">' : ''; }
   function app(a) { return '<button class="card" data-app="' + a[0] + '" style="flex:1;height:104px;border-width:1px;flex-direction:row;font-size:' + (a[1].length > 10 ? 23 : 26) + 'px;font-weight:600;text-align:left">' + appIcon(a[0]) + a[1] + '</button>'; }
 
@@ -823,8 +829,8 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
     },
     kids: function (now) {
       var next = events().filter(function (e) { return e.who === 'kids' && Wall.when(e.start) > now; }).sort(function (a, b) { return Wall.when(a.start) - Wall.when(b.start); })[0];
-      return '<section style="position:absolute;left:44px;right:44px;top:104px"><h2>Dwight</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px">'
-        + '<button class="card" data-do="shows" style="height:124px;flex-direction:row;font-size:28px;font-weight:600">' + ic('tv', 44) + 'Pick a show</button><button class="card" data-go="askgreg" style="height:124px;flex-direction:row;font-size:28px;font-weight:600">' + ic('greg', 44) + 'Ask Greg</button></div></section>'
+      return '<section style="position:absolute;left:44px;right:44px;top:104px"><h2>Dwight</h2><div style="display:grid;grid-template-columns:repeat(' + (twoHomes() ? 3 : 2) + ',1fr);gap:14px;margin-top:10px">'
+        + '<button class="card" data-do="shows" style="height:124px;flex-direction:row;font-size:28px;font-weight:600">' + ic('tv', 44) + 'Pick a show</button><button class="card" data-go="askgreg" style="height:124px;flex-direction:row;font-size:28px;font-weight:600">' + ic('greg', 44) + 'Ask Greg</button>' + (twoHomes() ? '<button class="card" data-do="dwighttablet" style="height:124px;flex-direction:row;font-size:28px;font-weight:600">' + ic('tv', 44) + 'His tablet</button>' : '') + '</div></section>'
         + '<section style="position:absolute;left:44px;right:44px;top:304px"><h2>Lilly, play</h2><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:10px">' + [['draw', 'pencil', 'Draw', '#C4B5FD'], ['animals', 'paw', 'Animals', '#FBBF77'], ['songs', 'music', 'Songs', '#FDA4AF'], ['stories', 'book', 'Stories', '#F9D66B'], ['music', 'music', 'Piano', '#9CC9FB'], ['shapes', 'shapes', 'Shapes', '#86EFAC'], ['match', 'frame', 'Match', '#7DD3C8'], ['stickers', 'star', 'Stickers', '#E9B8F0']].map(function (t) { return '<button class="toy card" data-play="' + t[0] + '" style="height:136px;background:' + t[3] + ';border:0;flex-direction:row">' + ic(t[1], 42) + t[2] + '</button>'; }).join('') + '</div></section>'
         + (next ? '<div class="clip" style="position:absolute;left:44px;right:44px;top:660px;display:flex;align-items:center;gap:12px;color:var(--tx2)">' + ic('cal') + esc(next.title) + ', ' + (Wall.dayKey(Wall.when(next.start)) === Wall.dayKey(now) ? 'today' : Wall.DAYS[Wall.when(next.start).getDay()] + ', ' + Wall.monthDay(Wall.when(next.start))) + (next.allDay ? '' : ' at ' + Wall.clockAp(Wall.when(next.start))) + '</div>' : '');
     },
@@ -992,6 +998,7 @@ var WHO = { dad: 'David Sr.', david: 'David Jr.', kids: 'Kids', family: 'Family'
   function find(name, id) { return lists[name].filter(function (i) { return i.id === id; })[0]; }
 
   var DO = {
+    dwighttablet: function () { if (bridge('homeMode')) Greg.homeMode('dwight'); },
     calendar: function () { calendarOpen = true; draw(); }, closecal: function () { calendarOpen = false; draw(); }, close: closeSheet, month: function () { monthOpen = !monthOpen; draw(); },
     add: addSheet, event: function () { eventSheet(); }, eventon: eventSheet, pick: pickSheet, auto: function () { change('auto', !set.auto); }, gregon: function () { change('greg', !set.greg); },
     undo: function () { $('toast').classList.remove('on'); if (undo) undo(); undo = null; },
